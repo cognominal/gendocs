@@ -1,0 +1,86 @@
+<h3 class="part" id="mx-8">VIII. Synthèse</h3>
+
+<h4>8.1 Le chemin parcouru</h4>
+<p>Le dossier est parti d'un tableau de quatre nombres qui déforme le plan et arrive à des modèles de centaines de milliards de coefficients. Entre les deux, les idées sont restées les mêmes ; seules les dimensions ont changé. Le tableau suivant met en regard chaque notion élémentaire et son rôle dans un Transformer.</p>
+<table class="chap-table">
+<tr><th>Notion</th><th>Dans le plan</th><th>Dans un Transformer</th></tr>
+<tr><td>Vecteur</td><td>flèche (x, y)</td><td>plongement d'un jeton, 4 096 coordonnées</td></tr>
+<tr><td>Matrice</td><td>rotation, cisaillement</td><td>projections W<sub>Q</sub>, W<sub>K</sub>, W<sub>V</sub>, W<sub>O</sub>, MLP</td></tr>
+<tr><td>Produit = composée</td><td>tourner puis cisailler</td><td>empiler des couches</td></tr>
+<tr><td>Non-commutativité</td><td>RC ≠ CR</td><td>l'ordre des couches fait la fonction</td></tr>
+<tr><td>Affine, homogène</td><td>translation 3 × 3</td><td>biais d'une couche</td></tr>
+<tr><td>Produit scalaire</td><td>angle entre deux flèches</td><td>score requête-clé, similarité cosinus</td></tr>
+<tr><td>Orthogonale</td><td>rotation</td><td>RoPE, Muon, rotations avant quantification</td></tr>
+<tr><td>Valeurs propres</td><td>directions étirées</td><td>explosion ou évanouissement des gradients</td></tr>
+<tr><td>SVD, rang faible</td><td>cercle → ellipse</td><td>LoRA, MLA, compression</td></tr>
+<tr><td>Conditionnement</td><td>parallélogramme aplati</td><td>stabilité numérique, ε des normalisations</td></tr>
+<tr><td>Non-linéarité</td><td>plier le plan (XOR)</td><td>ReLU, SiLU, SwiGLU, softmax</td></tr>
+<tr><td>Coût 2mnp</td><td>8 multiplications pour deux 2 × 2</td><td>6N opérations par jeton d'entraînement</td></tr>
+</table>
+<p>Trois idées traversent tout le dossier. La première est que <b>les matrices composent</b> : c'est ce qui en fait le langage naturel des réseaux profonds, mais c'est aussi pourquoi un réseau sans non-linéarité se réduit à une seule matrice. La deuxième est que <b>l'ordre compte</b>, dès la dimension 2 pour les matrices quelconques et dès la dimension 3 pour les rotations ; et l'exception du plan, où les rotations commutent, est exactement ce qu'exploite RoPE. La troisième est que <b>la structure se cache dans le spectre</b> : valeurs propres et valeurs singulières disent si un signal explose, si une matrice est compressible, si un calcul est stable.</p>
+
+<h4>8.2 Pour aller plus loin en PyTorch</h4>
+<p>Le lecteur qui veut prolonger les exemples de ce dossier peut suivre une progression naturelle :</p>
+<ul>
+<li>refaire les exemples des parties I et II en dessinant les résultats avec matplotlib, pour voir le quadrillage se déformer ;</li>
+<li>entraîner un petit réseau à ReLU sur un problème à deux dimensions (deux spirales imbriquées, par exemple) et afficher les régions linéaires qu'il découpe ;</li>
+<li>remplacer, dans la section 6.7, l'attention écrite à la main par celle du bloc, ajouter RoPE et un plongement, et entraîner le modèle sur un petit corpus : c'est le chemin que suivent le dépôt <i>nanoGPT</i> d'Andrej Karpathy et sa série de vidéos « Neural Networks: Zero to Hero » ;</li>
+<li>mesurer avec <code>torch.utils.benchmark</code> le temps d'un produit matriciel en fonction de sa taille et de son type, et retrouver le coude du modèle roofline sur sa propre machine ;</li>
+<li>appliquer LoRA à un vrai modèle avec la bibliothèque <code>peft</code> de Hugging Face.</li>
+</ul>
+
+<h4>8.3 Dix questions pour vérifier sa compréhension</h4>
+<ol>
+<li><b>Que contiennent les colonnes de la matrice d'une transformation linéaire ?</b> Les images des vecteurs de base. C'est pourquoi quatre nombres suffisent à décrire une transformation du plan.</li>
+<li><b>Pourquoi AB signifie-t-il « B d'abord » ?</b> Parce que le vecteur est écrit à droite : ABx = A(Bx), et B agit en premier.</li>
+<li><b>Deux matrices 2 × 2 commutent-elles toujours ?</b> Non : la rotation de 90° et le cisaillement donnent RC ≠ CR. Ce sont les rotations du plan qui commutent entre elles ; en dimension 3, même les rotations ne commutent plus.</li>
+<li><b>Que signifie un déterminant nul ?</b> Que la transformation écrase l'espace sur une dimension inférieure ; elle n'est pas inversible et son rang n'est pas maximal.</li>
+<li><b>Pourquoi deux couches <code>nn.Linear</code> consécutives sans activation sont-elles inutiles ?</b> Parce que le produit de leurs matrices est une seule matrice : elles calculent une fonction linéaire, qu'une seule couche aurait pu calculer.</li>
+<li><b>Comment s'écrit correctement ReLU et que fait-elle ?</b> ReLU, pour <i>Rectified Linear Unit</i>, vaut max(0, x). Sa dérivée vaut 0 ou 1, ce qui évite l'évanouissement des gradients des sigmoïdes, et elle rend le réseau affine par morceaux.</li>
+<li><b>Pourquoi divise-t-on les scores d'attention par √d<sub>k</sub> ?</b> Parce que le produit scalaire de deux vecteurs aléatoires de dimension d<sub>k</sub> a un écart-type √d<sub>k</sub> ; sans correction, la softmax saturerait.</li>
+<li><b>Comment PyTorch découpe-t-il les têtes d'attention sans copier les données ?</b> Par un <code>view</code> qui sépare la dernière dimension en (H, d<sub>h</sub>) et un <code>transpose</code> qui change les pas ; les deux sont des vues.</li>
+<li><b>Pourquoi le score de RoPE ne dépend-il que de la distance entre jetons ?</b> Parce que R(m)ᵀR(n) = R(n − m) : les rotations du plan se composent en additionnant leurs angles, et la transposée d'une rotation est son inverse.</li>
+<li><b>Pourquoi la génération jeton par jeton est-elle limitée par la mémoire et non par le calcul ?</b> Parce que chaque poids lu ne sert qu'à deux opérations dans un produit matrice-vecteur, alors qu'un H100 peut en faire environ 295 par octet lu. D'où le traitement par lots, la quantification et la compression du cache KV.</li>
+</ol>
+
+<h4>8.4 Repères bibliographiques</h4>
+<ul class="refs">
+<li>Sylvester, J. J. (1850). <i>Additions to the Articles « On a New Class of Theorems » and « On Pascal's Theorem »</i>. Philosophical Magazine. Première apparition du mot « matrix ».</li>
+<li>Cayley, A. (1858). <i>A Memoir on the Theory of Matrices</i>. Philosophical Transactions of the Royal Society of London, 148.</li>
+<li>Hamilton, W. R. (1844). <i>On Quaternions, or on a New System of Imaginaries in Algebra</i>. Philosophical Magazine.</li>
+<li>Eckart, C. et Young, G. (1936). <i>The Approximation of One Matrix by Another of Lower Rank</i>. Psychometrika, 1.</li>
+<li>Golub, G. et Kahan, W. (1965). <i>Calculating the Singular Values and Pseudo-Inverse of a Matrix</i>. SIAM Journal on Numerical Analysis.</li>
+<li>Strassen, V. (1969). <i>Gaussian Elimination is not Optimal</i>. Numerische Mathematik, 13.</li>
+<li>Pearson, K. (1901). <i>On Lines and Planes of Closest Fit to Systems of Points in Space</i>. Philosophical Magazine, 2.</li>
+<li>Toeplitz, O. (1911). <i>Zur Theorie der quadratischen und bilinearen Formen von unendlichvielen Veränderlichen</i>. Mathematische Annalen, 70.</li>
+<li>Wigner, E. (1955). <i>Characteristic Vectors of Bordered Matrices with Infinite Dimensions</i>. Annals of Mathematics, 62.</li>
+<li>Marchenko, V. et Pastur, L. (1967). <i>Distribution of Eigenvalues for Some Sets of Random Matrices</i>. Matematicheskii Sbornik, 72.</li>
+<li>Minsky, M. et Papert, S. (1969). <i>Perceptrons</i>. MIT Press.</li>
+<li>Fukushima, K. (1980). <i>Neocognitron: A Self-organizing Neural Network Model for a Mechanism of Pattern Recognition Unaffected by Shift in Position</i>. Biological Cybernetics, 36.</li>
+<li>Rumelhart, D., Hinton, G. et Williams, R. (1986). <i>Learning Representations by Back-propagating Errors</i>. Nature, 323 (<a href="#p3">fiche 3</a>).</li>
+<li>Cybenko, G. (1989). <i>Approximation by Superpositions of a Sigmoidal Function</i>. Mathematics of Control, Signals and Systems.</li>
+<li>Hahnloser, R. et al. (2000). <i>Digital Selection and Analogue Amplification Coexist in a Cortex-Inspired Silicon Circuit</i>. Nature, 405.</li>
+<li>LeCun, Y., Bottou, L., Bengio, Y. et Haffner, P. (1998). <i>Gradient-Based Learning Applied to Document Recognition</i>. Proceedings of the IEEE, 86 (<a href="#p4">fiche 4</a>).</li>
+<li>Williams, S., Waterman, A. et Patterson, D. (2009). <i>Roofline: An Insightful Visual Performance Model for Multicore Architectures</i>. Communications of the ACM, 52.</li>
+<li>Glorot, X. et Bengio, Y. (2010). <i>Understanding the Difficulty of Training Deep Feedforward Neural Networks</i>. AISTATS.</li>
+<li>Nair, V. et Hinton, G. (2010). <i>Rectified Linear Units Improve Restricted Boltzmann Machines</i>. ICML.</li>
+<li>Glorot, X., Bordes, A. et Bengio, Y. (2011). <i>Deep Sparse Rectifier Neural Networks</i>. AISTATS.</li>
+<li>Krizhevsky, A., Sutskever, I. et Hinton, G. (2012). <i>ImageNet Classification with Deep Convolutional Neural Networks</i>. NeurIPS (<a href="#p5">fiche 5</a>).</li>
+<li>Kingma, D. et Ba, J. (2014). <i>Adam: A Method for Stochastic Optimization</i>. ICLR 2015.</li>
+<li>He, K., Zhang, X., Ren, S. et Sun, J. (2015). <i>Delving Deep into Rectifiers: Surpassing Human-Level Performance on ImageNet Classification</i>. ICCV.</li>
+<li>Hendrycks, D. et Gimpel, K. (2016). <i>Gaussian Error Linear Units (GELUs)</i>. arXiv:1606.08415.</li>
+<li>Vaswani, A. et al. (2017). <i>Attention Is All You Need</i>. NeurIPS (<a href="#p9">fiche 9</a>).</li>
+<li>Paszke, A. et al. (2019). <i>PyTorch: An Imperative Style, High-Performance Deep Learning Library</i>. NeurIPS.</li>
+<li>Zhang, B. et Sennrich, R. (2019). <i>Root Mean Square Layer Normalization</i>. NeurIPS.</li>
+<li>Martin, C. et Mahoney, M. (2021). <i>Implicit Self-Regularization in Deep Neural Networks: Evidence from Random Matrix Theory and Implications for Learning</i>. Journal of Machine Learning Research, 22.</li>
+<li>Shazeer, N. (2020). <i>GLU Variants Improve Transformer</i>. arXiv:2002.05202.</li>
+<li>Dosovitskiy, A. et al. (2020). <i>An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale</i>. ICLR 2021.</li>
+<li>Su, J. et al. (2021). <i>RoFormer: Enhanced Transformer with Rotary Position Embedding</i>. arXiv:2104.09864.</li>
+<li>Hu, E. et al. (2021). <i>LoRA: Low-Rank Adaptation of Large Language Models</i>. ICLR 2022.</li>
+<li>Fawzi, A. et al. (2022). <i>Discovering Faster Matrix Multiplication Algorithms with Reinforcement Learning</i>. Nature, 610.</li>
+<li>Dettmers, T. et al. (2022). <i>LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale</i>. NeurIPS ; (2023). <i>QLoRA: Efficient Finetuning of Quantized LLMs</i>. NeurIPS.</li>
+<li>Frantar, E. et al. (2022). <i>GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers</i>. ICLR 2023.</li>
+<li>Jordan, K. et al. (2024). <i>Muon: An Optimizer for Hidden Layers in Neural Networks</i>. Billet de blog, kellerjordan.github.io.</li>
+<li>Strang, G. (2016). <i>Introduction to Linear Algebra</i>, 5<sup>e</sup> édition. Wellesley-Cambridge Press ; et (2019) <i>Linear Algebra and Learning from Data</i>.</li>
+<li>Sanderson, G. (3Blue1Brown) (2016). <i>Essence of Linear Algebra</i>, série de vidéos ; une introduction visuelle qui suit le même point de vue géométrique que la partie I.</li>
+</ul>

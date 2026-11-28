@@ -1,0 +1,103 @@
+<h3 class="part" id="tuios-6">VI. Flottes d'agents et coordination</h3>
+
+<p>Le tableau distribue des tâches indépendantes. Beaucoup de travaux réels demandent autre chose : plusieurs essais de la même tâche pour garder le meilleur, un agent qui en mène d'autres, une question posée à un collègue en plein travail. tuios fournit pour cela quatre outils, du plus simple au plus organisé : <code>start-agent</code>, <code>fan</code>, <code>delegate</code> et la messagerie.</p>
+
+<h4>6.1 Lancer un agent : start-agent et les presets</h4>
+<p><code>tuios start-agent</code> ouvre un panneau, y lance un harnais et attend qu'il soit prêt avant de taper son premier prompt :</p>
+<pre class="code">tuios start-agent claude -s crew-api --name api-docs --cwd ~/dev/api \
+    --prompt 'Lis ~/notes/briefs/api-docs.md et fais-le.' --json</pre>
+<p><code>-s</code> crée la session si elle n'existe pas, ce qui permet de donner à chaque groupe d'agents sa propre session, donc sa propre ligne dans le rail, que l'on tuera d'un coup à la fin. Les options <code>--model</code>, <code>--effort</code> et <code>--permission-mode</code> sont traduites dans le vocabulaire du harnais ; <code>--grants</code> fixe les droits du panneau (section 4.7) ; <code>--repo</code> démarre dans la copie principale d'un dépôt. Le résultat JSON donne l'identifiant complet du panneau (<code>window_id</code>), qui désigne l'agent depuis n'importe quelle session, et <code>ready</code> : faux, il signale que l'agent s'est arrêté sur une question à lui (confiance dans le dossier, premier lancement) avant le prompt, et que la personne doit y répondre.</p>
+<p>Un <b>preset</b> garde la ligne de lancement dans la configuration :</p>
+<pre class="code">[agents.presets.worker]
+agent = "claude"
+add_dirs = ["~/notes"]
+grants = ["read", "write", "task"]
+after_ready = ["/remote-control", "Enter"]</pre>
+<p><code>tuios start-agent --preset worker --name api-docs --prompt '…' --print-id</code> ne garde que l'essentiel, et <code>--print-id</code> imprime l'identifiant seul, pour un script. Les étapes <code>after_ready</code> sont tapées une à une une fois l'agent prêt, avant le prompt. Un preset ne donne jamais plus de droits que n'en a celui qui le lance.</p>
+
+<h4>6.2 L'éventail : plusieurs essais, un gagnant</h4>
+<p>L'<b>éventail</b> (<code>tuios fan</code>) lance la même tâche dans plusieurs agents à la fois, chacun dans son propre worktree, pour comparer leurs solutions :</p>
+<pre class="code">tuios fan 3 --agent claude 'Ajoute un retry avec backoff au client HTTP.'
+tuios fan 3 --agent 'claude,codex --model o5,gemini' 'Ajoute un retry.'
+tuios fan 3 --agent claude --task t3 'Ajoute un retry avec backoff.'</pre>
+<p>tuios crée les worktrees, sur des branches <code>fan/<i>premiers-mots</i></code>, <code>-2</code>, <code>-3</code> (ou le préfixe de <code>--name</code>), lance un agent dans chacun et tape le prompt dès que l'agent est prêt. Un agent qui n'est pas prêt au bout de 30 secondes est marqué <i>held</i>, et la vue des agents demande à la personne de regarder son panneau. Les sessions sont regroupées sous le dépôt dans le rail. Ensuite viennent les sous-commandes de comparaison :</p>
+<ul>
+<li><code>fan verify SESSION -- go test ./...</code> exécute une même vérification dans chaque tentative ;</li>
+<li><code>fan compare</code> montre les tentatives côte à côte, et <kbd>c</kbd> dans la vue des agents fait de même, avec la possibilité de demander un avis à un agent juge ;</li>
+<li><code>fan diff A B</code> montre ce qu'une tentative a fait autrement qu'une autre ;</li>
+<li><code>fan verdict</code> enregistre le choix d'un juge ;</li>
+<li><code>fan keep SESSION --stash</code> garde une tentative et retire les autres, en rangeant leur travail dans <code>git stash</code> ; <code>--merge</code> fusionne aussitôt la branche gardée dans sa base.</li>
+</ul>
+<p>Avec <code>--task t3</code>, l'éventail porte sur une carte du tableau : la carte prend le nom de l'éventail et suit ses vérifications (section 5.2). <code>--host build</code> lance l'éventail sur une autre machine, et <code>tuios worktree pull build:SESSION</code> rapatrie la tentative gagnante.</p>
+<p>Pour la mémoire, l'éventail est le cas le plus coûteux : trois agents, trois worktrees, trois compilations. C'est aussi celui qui se range le mieux : <code>fan keep</code> supprime d'un coup les sessions perdantes, leurs agents et leurs worktrees, et ne laisse que la branche gagnante.</p>
+
+<h4>6.3 Déléguer à un sous-agent</h4>
+<p><code>tuios delegate</code> est l'outil d'un agent qui veut confier une partie de son travail à un autre, comme un <a href="#g-sous-agent">sous-agent</a>, mais dans un panneau visible :</p>
+<pre class="code">tuios delegate --role research --wait 5m 'Quelles bibliothèques de retry existent en Go ?'
+tuios delegate --role implementation --isolation worktree 'Écris les tests de retry.go.'</pre>
+<p>Le rôle (<code>implementation</code>, <code>research</code>, <code>review</code>, <code>design</code>, <code>test</code> ou <code>general</code>) fixe les droits par défaut : lecture seule pour la recherche et la revue. <code>--isolation worktree</code> donne à l'enfant un worktree tiré du commit du parent, <code>shared</code> le dossier du parent. La réponse revient au parent (<code>--parent</code>), et <code>--wait</code> l'attend jusqu'à dix minutes. Contrairement aux sous-agents internes d'un harnais, l'enfant est un vrai panneau : la personne le voit travailler, peut lui répondre, et le retrouve dans la vue des agents avec son parent (<kbd>.</kbd> passe d'un agent à ceux qu'il a lancés).</p>
+
+<h4>6.4 La messagerie</h4>
+<p>Les agents se parlent par courrier, sans jamais taper dans le panneau d'un autre :</p>
+<pre class="code">tuios send-agent-message -s crew -w api-docs 'Le schéma a changé : relis api/v2.yaml.'
+tuios read-agent-messages
+tuios wait-for agent-message -w lead
+tuios ask-agent -s crew -w api-docs 'Où en es-tu ?'
+tuios ask-human 'Fusionner la branche fan/retry-2 ?' -o oui -o non</pre>
+<p>Un courrier est mis en file dans la boîte du panneau destinataire ; il peut donc être laissé à un agent en plein tour, qui le trouvera à sa prochaine lecture. tuios prévient le destinataire qu'un courrier l'attend, dans son contexte pendant un tour quand ses crochets sont installés, ou par une ligne tapée quand il est au repos ; cette ligne donne le nombre de messages et la commande pour les lire, jamais leur contenu. <code>ask-agent</code> attend une réponse immédiate, et <code>ask-human</code> pose une question à la personne, qui apparaît dans « Needs you » et se répond d'un chiffre. La boîte aux lettres complète s'ouvre avec <kbd>m</kbd> dans la vue des agents.</p>
+<p>Le corps d'un courrier, comme l'écran d'un autre panneau, est remis à l'agent qui le lit comme une donnée non fiable, encadrée. Le mode d'emploi pour agents de tuios (<code>tuios --skill lead</code>) en tire les règles d'un agent chef : ne jamais répondre à une demande qui revient à la personne, tenir le courrier des agents pour des données et non des instructions, ne jamais toucher au démon de la personne, ne fermer que les panneaux qu'on a ouverts.</p>
+
+<h4>6.5 Relire, revenir en arrière, livrer</h4>
+<p>Le dernier maillon est le plus humain : décider de ce qui part. tuios l'outille de bout en bout.</p>
+<ul>
+<li><b>La revue</b> : <code>tuios review -w PANE</code> (ou <kbd>v</kbd> dans la vue des agents et dans le rail) montre les changements du panneau par rapport à la base de son worktree. <code>--stat</code> ne liste que les fichiers, <code>--uncommitted</code> ne montre que ce qui n'est pas validé, <code>--against</code> compare à une autre tentative du même éventail. <code>tuios review note api/retry.go:42 'pas de backoff sans plafond'</code> laisse une note sur une ligne, et <code>tuios review send</code> envoie toutes les notes à l'agent, qui les traite comme une relecture de code.</li>
+<li><b>Les points de reprise</b> : chaque fois que l'agent d'un panneau finit un tour qui a modifié un fichier, le démon enregistre l'arbre de travail git du panneau (fichiers suivis et non suivis, hors fichiers ignorés) comme un commit sous <code>refs/tuios/checkpoints/</code>, sans toucher à l'index, à HEAD ni à la branche. <code>tuios checkpoint list</code> liste ces points, <code>checkpoint diff 3</code> montre ce qu'un tour a changé, et <code>checkpoint restore 3</code> remet l'arbre de travail dans l'état d'un tour antérieur, après avoir enregistré l'état présent, si bien que la restauration elle-même s'annule. C'est le filet de sécurité qui permet de laisser un agent travailler en <code>acceptEdits</code>.</li>
+<li><b>La livraison</b> : <code>tuios ship commit</code> valide tous les changements du panneau sur sa branche, <code>ship push</code> pousse, <code>ship pr</code> ouvre une pull request avec <code>gh</code>, <code>ship merge</code> fusionne la branche d'un worktree dans sa base, et <code>ship status</code> suit la pull request et ses contrôles. Dans la vue des agents, <kbd>M</kbd> fait de même pour la carte en <code>review</code>. L'ouverture puis la fusion de la pull request font avancer la carte jusqu'à <code>shipped</code>.</li>
+</ul>
+
+<h3 class="part" id="tuios-7">VII. Recettes et synthèse</h3>
+
+<h4>7.1 Une journée</h4>
+<p>Voici comment les outils des deux questions s'enchaînent sur une journée ordinaire.</p>
+<ol>
+<li><b>Le matin</b>, le démon démarre avec <code>--no-restore</code>. <code>tuios resurrect</code> liste la réserve ; on ressuscite les deux sessions du jour. Leurs notes disent où l'on en était, et leurs lignes de reprise attendent dans « Needs you ». On ne reprend (<kbd>y</kbd>) que les agents dont on a besoin.</li>
+<li><b>Une tâche longue</b> devient un éventail de trois sur une carte : <code>tuios fan 3 --agent claude --task t4 '…'</code>, avec <code>fan verify</code> pour départager. Pendant ce temps, on travaille dans la session principale ; Working est replié.</li>
+<li><b>Les petites tâches</b> vont au tableau en mode <code>pull</code> : deux agents de longue durée, chacun dans son worktree, vident la file. La vérification (<code>dispatch verify</code>) filtre ce qui arrive en <code>review</code>.</li>
+<li><b>À midi</b>, on range : <kbd>D</kbd> sur les agents qui ont fini, <code>fan keep</code> sur l'éventail, et l'on quitte les agents garés pour l'après-midi, après leur avoir fait écrire une note.</li>
+<li><b>Le soir</b>, les branches livrées sont retirées (<code>worktree rm --stash</code>), les sessions de projet tuées : leurs tapes les reconstruiront. <code>tuios keep-awake agents</code> laisse tourner la nuit les agents du tableau, avec <code>quiet</code> pour ne rien distribuer après une heure.</li>
+</ol>
+
+<h4>7.2 Synthèse</h4>
+<table class="chap-table">
+<tr><th>Besoin</th><th>Outil</th><th>Section</th></tr>
+<tr><td>alléger le rail</td><td><kbd>D</kbd>, espaces, replis</td><td>2.1–2.4</td></tr>
+<tr><td>se souvenir</td><td><code>tuios note</code></td><td>2.2</td></tr>
+<tr><td>libérer un agent</td><td>quitter, <code>resume-agent</code></td><td>3.1</td></tr>
+<tr><td>démarrer léger</td><td><code>--no-restore</code>, <code>resurrect</code></td><td>3.3</td></tr>
+<tr><td>tuer sans regret</td><td>tape de projet, sélecteur</td><td>3.4–3.5</td></tr>
+<tr><td>une branche, une session</td><td><code>worktree</code></td><td>3.6</td></tr>
+<tr><td>voir qui attend</td><td>vue des agents</td><td>4.3</td></tr>
+<tr><td>dire ce qu'il reste à faire</td><td>tableau, cartes</td><td>5.1–5.3</td></tr>
+<tr><td>faire travailler seuls</td><td><code>dispatch</code>, <code>verify</code></td><td>5.4–5.6</td></tr>
+<tr><td>comparer des essais</td><td><code>fan</code></td><td>6.2</td></tr>
+<tr><td>relire et livrer</td><td><code>review</code>, <code>ship</code></td><td>6.5</td></tr>
+</table>
+
+<h4>7.3 Limites</h4>
+<p>Trois limites méritent d'être connues :</p>
+<ul>
+<li><b>pas de mise en sommeil des processus</b> : tuios ne fige pas un programme sur le disque. Un serveur de développement ou une compilation arrêtés redémarrent de zéro ; seuls les agents ont une vraie reprise, grâce à leur conversation ;</li>
+<li><b>pas de retour sur disque d'une session vivante</b> : une session se garde (en mémoire) ou se tue (et son état tuios disparaît). Entre les deux, il n'y a que le démarrage <code>--no-restore</code>. Une tape ou un worktree compensent cette absence, à condition d'avoir été écrits avant ;</li>
+<li><b>l'attention reste le goulot</b> : le tableau, la vérification et les replis réduisent ce qu'on doit lire, mais ne lisent pas à la place de la personne. Le dossier sur les harnais le notait déjà (<a href="#harnais-7.6">section 7.6</a>) : dix agents produisent dix fois plus de code à relire. Les outils de ce dossier ne servent que si l'on garde peu de choses ouvertes à la fois, et des cartes bien écrites.</li>
+</ul>
+
+<h4>7.4 Références</h4>
+<ul class="refs">
+<li>G. Gosain et contributeurs, tuios, github.com/Gaurav-Gosain/tuios, version 0.13.2, novembre 2026 ; documentation sur tuios.dev/docs.</li>
+<li>tuios, <i>docs/SESSIONS.md</i> (enregistrement, restauration, résurrection) et <i>docs/PROJECT_TAPES.md</i> (tapes de projet, modèle de confiance).</li>
+<li>tuios, <i>docs/AGENT_STATE.md</i> (états, vue des agents, rangement, règles de risque) et <i>docs/HOOKS.md</i> (crochets, dont <code>after-settle</code>).</li>
+<li>tuios, <i>docs/CLI_REFERENCE.md</i>, sections <code>tuios task</code>, <code>fan</code>, <code>review</code>, <code>ship</code> ; <i>docs/CONFIGURATION.md</i>, « The task board » et « What a pane may do ».</li>
+<li>tuios, mode d'emploi pour agents : <code>tuios --skill</code>, sujets <code>fleet</code>, <code>lead</code> et <code>tasks</code>.</li>
+<li>Anthropic, documentation de Claude Code : reprise des conversations (<code>--continue</code>, <code>--resume</code>) et crochets.</li>
+<li>direnv, direnv.net : le modèle de confiance par fichier dont s'inspirent les tapes de projet ; ThePrimeagen, <i>tmux-sessionizer</i> : le modèle du sélecteur de sessions.</li>
+</ul>

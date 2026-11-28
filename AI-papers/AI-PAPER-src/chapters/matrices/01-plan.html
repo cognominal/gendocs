@@ -1,0 +1,147 @@
+<style>
+.mx-n{fill:#fff;stroke:#555;stroke-width:1.2}
+.mx-hl{fill:#fde68a;stroke:#b45309;stroke-width:1.2}
+.mx-bl{fill:#dbeafe;stroke:#1d4ed8;stroke-width:1.2}
+.mx-gr{fill:#dcfce7;stroke:#15803d;stroke-width:1.2}
+.mx-gy{fill:#f5f5f4;stroke:#a8a29e;stroke-width:1.2}
+.mx-rd{fill:#fee2e2;stroke:#b91c1c;stroke-width:1.2}
+.mx-sq{fill:#fde68a;fill-opacity:.55;stroke:#b45309;stroke-width:1.2}
+.mx-old{fill:none;stroke:#a8a29e;stroke-width:1;stroke-dasharray:3 2}
+.mx-ax{stroke:#bbb;stroke-width:.8;fill:none}
+.mx-gd{stroke:#e7e5e4;stroke-width:.7;fill:none}
+.mx-i{stroke:#b91c1c;stroke-width:2;fill:none}
+.mx-j{stroke:#1d4ed8;stroke-width:2;fill:none}
+.mx-v{stroke:#b45309;stroke-width:2.2;fill:none}
+.mx-e{stroke:#888;stroke-width:1.2;fill:none}
+.mx-c{stroke-width:1.8;fill:none}
+.mx-t{font:600 11px Helvetica,Arial,sans-serif;fill:#1f1f1f}
+.mx-s{font:10px Helvetica,Arial,sans-serif;fill:#444}
+.mx-xs{font:8.5px Helvetica,Arial,sans-serif;fill:#666}
+.mx-m{font:italic 11px "Times New Roman",serif;fill:#1f1f1f}
+.mx-mono{font:9px "DejaVu Sans Mono",monospace;fill:#1f1f1f}
+.mat{display:inline-table;vertical-align:middle;border-left:1.2px solid #333;border-right:1.2px solid #333;border-radius:3px;padding:0 3px;margin:0 2px;font-family:"Times New Roman",serif;font-size:11.5pt;line-height:1.15}
+.mat span{display:table-row}
+.mat span i{display:table-cell;font-style:normal;padding:0 4px;text-align:center}
+.mx-out{background:#fafaf9;border-left:3px solid #a8a29e;padding:3pt 10pt;font-size:8.2pt;white-space:pre-wrap;margin:-2pt 0 8pt;color:#44403c;break-inside:avoid}
+</style>
+<svg width="0" height="0" style="position:absolute"><defs>
+<marker id="mx-ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#666"/></marker>
+<marker id="mx-ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b91c1c"/></marker>
+<marker id="mx-aj" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d4ed8"/></marker>
+<marker id="mx-ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b45309"/></marker>
+</defs></svg>
+
+<p class="chap-lead">Un grand modèle de langage est, pour l'essentiel, une longue suite de multiplications de matrices entrecoupées de quelques fonctions simples. Plus de 95 % des opérations d'un Transformer (<a href="#p9">fiche 9</a>) sont des produits matriciels, et les puces qui l'entraînent sont conçues pour cette seule opération. Ce dossier part de la matrice la plus simple, un tableau 2 × 2 qui déforme le plan, et monte par étapes jusqu'aux matrices du Transformer : la non-commutativité en trois dimensions, les décompositions qui révèlent la structure d'une matrice, les tenseurs de PyTorch, les couches qui apprennent leurs coefficients, la non-linéarité <a href="#g-relu">ReLU</a>, puis l'attention, les têtes, RoPE et LoRA. Les exemples de code ont été exécutés avec PyTorch 2 ; les sorties reproduites sont les vraies.</p>
+
+<h3 class="part first" id="mx-1">I. Le plan et ses matrices 2 × 2</h3>
+
+<h4>1.1 Des vecteurs : flèches et listes de nombres</h4>
+<p>Un <b>vecteur</b> du plan a deux visages. Pour le géomètre, c'est une flèche partant de l'origine ; pour le programmeur, c'est une liste de deux nombres, ses coordonnées. Les deux points de vue sont reliés par une <b>base</b>, deux flèches de référence notées <i>i</i> = (1, 0) et <i>j</i> = (0, 1) : le vecteur v = (3, 2) est la flèche qu'on obtient en avançant de 3 fois <i>i</i> puis de 2 fois <i>j</i>, soit v = 3<i>i</i> + 2<i>j</i>.</p>
+<p>Deux opérations suffisent à définir l'algèbre des vecteurs : les additionner (mettre les flèches bout à bout, ou additionner coordonnée par coordonnée) et les multiplier par un nombre, appelé <b>scalaire</b> (allonger, raccourcir ou retourner la flèche). Une expression de la forme a·u + b·w s'appelle une <b>combinaison linéaire</b> de u et w. Tout ce qui suit repose sur cette idée : un vecteur est une combinaison linéaire des vecteurs de base, et ses coordonnées en sont les coefficients.</p>
+<p>Dans un modèle de langage, les vecteurs ont des milliers de coordonnées au lieu de deux. Le <a href="#g-embedding-plongement">plongement</a> d'un mot dans Llama 3 8B est une liste de 4 096 nombres. On ne peut plus dessiner la flèche, mais les opérations restent les mêmes : additionner, multiplier par un scalaire, et surtout transformer par une matrice.</p>
+
+<h4>1.2 Une matrice est une fonction</h4>
+<p>Une <b>transformation linéaire</b> du plan est une fonction <i>f</i> qui envoie chaque vecteur sur un autre vecteur en respectant les deux opérations : <i>f</i>(u + w) = <i>f</i>(u) + <i>f</i>(w) et <i>f</i>(a·u) = a·<i>f</i>(u). Géométriquement, elle garde l'origine fixe, envoie les droites sur des droites et garde les parallèles parallèles. Le quadrillage du plan est déformé, mais il reste un quadrillage régulier.</p>
+<p>Cette contrainte a une conséquence remarquable : <b>il suffit de savoir où vont <i>i</i> et <i>j</i></b>. Si v = x<i>i</i> + y<i>j</i>, alors par linéarité <i>f</i>(v) = x·<i>f</i>(<i>i</i>) + y·<i>f</i>(<i>j</i>). Toute la transformation tient donc dans quatre nombres : les deux coordonnées de <i>f</i>(<i>i</i>) et les deux coordonnées de <i>f</i>(<i>j</i>). On les range en colonnes dans un tableau, la <b>matrice</b> de <i>f</i> :</p>
+<p class="formula">A = <span class="mat"><span><i>a</i><i>b</i></span><span><i>c</i><i>d</i></span></span> &nbsp; où &nbsp; <i>f</i>(<i>i</i>) = <span class="mat"><span><i>a</i></span><span><i>c</i></span></span> &nbsp; et &nbsp; <i>f</i>(<i>j</i>) = <span class="mat"><span><i>b</i></span><span><i>d</i></span></span></p>
+<p>Appliquer la matrice à un vecteur, c'est calculer cette combinaison des colonnes :</p>
+<p class="formula">A <span class="mat"><span><i>x</i></span><span><i>y</i></span></span> = x <span class="mat"><span><i>a</i></span><span><i>c</i></span></span> + y <span class="mat"><span><i>b</i></span><span><i>d</i></span></span> = <span class="mat"><span><i>ax + by</i></span><span><i>cx + dy</i></span></span></p>
+<p>La même formule se lit aussi par lignes : la première coordonnée du résultat est le <b>produit scalaire</b> de la première ligne (a, b) avec (x, y), la seconde celui de la ligne (c, d). Ces deux lectures, « combinaison des colonnes » et « produits scalaires avec les lignes », reviendront constamment. La première dit ce que fait la matrice ; la seconde dit comment on la calcule.</p>
+<div class="box"><div class="box-t">Exemple</div>
+<p>Avec A = <span class="mat"><span><i>2</i><i>1</i></span><span><i>1</i><i>3</i></span></span> et v = (1, 2) : par colonnes, Av = 1·(2, 1) + 2·(1, 3) = (4, 7) ; par lignes, 2·1 + 1·2 = 4 et 1·1 + 3·2 = 7. La matrice envoie <i>i</i> sur (2, 1) et <i>j</i> sur (1, 3) ; le carré unité devient un parallélogramme d'aire 2·3 − 1·1 = 5.</p></div>
+<p>Le mot « matrice » (du latin <i>matrix</i>, « mère, utérus ») est dû à James Joseph Sylvester en 1850 : il voyait le tableau comme la « mère » des déterminants qu'on peut en extraire. Arthur Cayley publie en 1858 le « Memoir on the Theory of Matrices », qui définit l'addition, la multiplication et l'inverse des matrices comme des objets à part entière.</p>
+
+<h4>1.3 Le catalogue du plan</h4>
+<p>Quelques matrices 2 × 2 suffisent à décrire toutes les déformations du plan. Le plus simple est de suivre ce que devient le carré unité, construit sur <i>i</i> (en rouge) et <i>j</i> (en bleu).</p>
+<figure class="fig">
+<svg viewBox="0 0 640 200" width="100%" role="img" aria-label="Quatre transformations du carré unité">
+<path class="mx-ax" d="M10 130 H150 M40 40 V170"/>
+<path class="mx-old" d="M40 130 H90 V80 H40 Z"/>
+<path class="mx-sq" d="M40 130 L115 130 L115 105 L40 105 Z"/>
+<path class="mx-i" d="M40 130 L113 130" marker-end="url(#mx-ai)"/><path class="mx-j" d="M40 130 L40 107" marker-end="url(#mx-aj)"/>
+<path class="mx-ax" d="M170 130 H310 M210 40 V170"/>
+<path class="mx-old" d="M210 130 H260 V80 H210 Z"/>
+<path class="mx-sq" d="M210 130 L253.3 105 L228.3 61.7 L185 86.7 Z"/>
+<path class="mx-i" d="M210 130 L251.6 106" marker-end="url(#mx-ai)"/><path class="mx-j" d="M210 130 L186 88.4" marker-end="url(#mx-aj)"/>
+<path class="mx-ax" d="M330 130 H480 M360 40 V170"/>
+<path class="mx-old" d="M360 130 H410 V80 H360 Z"/>
+<path class="mx-sq" d="M360 130 L410 130 L460 80 L410 80 Z"/>
+<path class="mx-i" d="M360 130 L408 130" marker-end="url(#mx-ai)"/><path class="mx-j" d="M360 130 L408.6 81.4" marker-end="url(#mx-aj)"/>
+<path class="mx-ax" d="M490 130 H630 M560 40 V170"/>
+<path class="mx-old" d="M560 130 H610 V80 H560 Z"/>
+<path class="mx-sq" d="M560 130 L510 130 L510 80 L560 80 Z"/>
+<path class="mx-i" d="M560 130 L512 130" marker-end="url(#mx-ai)"/><path class="mx-j" d="M560 130 L560 82" marker-end="url(#mx-aj)"/>
+<text class="mx-t" x="80" y="20" text-anchor="middle">dilatation</text>
+<text class="mx-t" x="240" y="20" text-anchor="middle">rotation de 30°</text>
+<text class="mx-t" x="405" y="20" text-anchor="middle">cisaillement</text>
+<text class="mx-t" x="560" y="20" text-anchor="middle">réflexion</text>
+<text class="mx-m" x="80" y="188" text-anchor="middle">[1,5 0 ; 0 0,5] · det 0,75</text>
+<text class="mx-m" x="240" y="188" text-anchor="middle">[0,87 −0,5 ; 0,5 0,87] · det 1</text>
+<text class="mx-m" x="405" y="188" text-anchor="middle">[1 1 ; 0 1] · det 1</text>
+<text class="mx-m" x="560" y="188" text-anchor="middle">[−1 0 ; 0 1] · det −1</text>
+</svg>
+<figcaption>Figure 1. Quatre matrices 2 × 2 appliquées au carré unité (pointillés). Les colonnes de chaque matrice sont les images de <i>i</i> (rouge) et de <i>j</i> (bleu) ; les matrices sont écrites ligne par ligne, séparées par « ; ».</figcaption>
+</figure>
+<table class="chap-table">
+<tr><th>Transformation</th><th>Matrice</th><th>Effet</th><th>Déterminant</th></tr>
+<tr><td>Identité</td><td>[1 0 ; 0 1]</td><td>ne change rien</td><td>1</td></tr>
+<tr><td>Dilatation</td><td>[s<sub>x</sub> 0 ; 0 s<sub>y</sub>]</td><td>étire chaque axe indépendamment</td><td>s<sub>x</sub>s<sub>y</sub></td></tr>
+<tr><td>Rotation d'angle θ</td><td>[cos θ −sin θ ; sin θ cos θ]</td><td>tourne autour de l'origine, sans déformer</td><td>1</td></tr>
+<tr><td>Cisaillement</td><td>[1 k ; 0 1]</td><td>fait glisser les lignes horizontales, comme un paquet de cartes poussé de côté</td><td>1</td></tr>
+<tr><td>Réflexion</td><td>[−1 0 ; 0 1]</td><td>miroir par rapport à l'axe vertical</td><td>−1</td></tr>
+<tr><td>Projection</td><td>[1 0 ; 0 0]</td><td>écrase le plan sur l'axe horizontal</td><td>0</td></tr>
+</table>
+<p>La matrice de rotation se retrouve sans formule : <i>i</i> = (1, 0) tourné de θ arrive en (cos θ, sin θ), et <i>j</i> = (0, 1) arrive en (−sin θ, cos θ). Ce sont les deux colonnes. On la retrouvera à la fin du dossier, appliquée par paires de coordonnées aux requêtes et aux clés de l'attention : c'est l'encodage de position <a href="#g-rope">RoPE</a> (section 6.8).</p>
+
+<h4>1.4 Le déterminant : aire et orientation</h4>
+<p>Le <b>déterminant</b> de A = [a b ; c d] vaut ad − bc. Il mesure le facteur par lequel la transformation multiplie les aires : le carré unité, d'aire 1, devient un parallélogramme d'aire |ad − bc|. Une rotation ou un cisaillement conservent les aires (déterminant 1) ; la dilatation de la figure 1 les multiplie par 1,5 × 0,5 = 0,75.</p>
+<p>Le signe du déterminant indique l'<b>orientation</b>. S'il est positif, <i>j</i> reste « à gauche » de <i>i</i>, comme au départ ; s'il est négatif, la transformation a retourné le plan comme une crêpe, ce que fait la réflexion. S'il est nul, le parallélogramme est aplati : les deux colonnes sont alignées, et le plan entier est écrasé sur une droite (ou sur un point). C'est le cas de la projection.</p>
+<p>Le déterminant d'une composée est le produit des déterminants : det(AB) = det(A)·det(B). C'est évident géométriquement (deux facteurs d'aire successifs se multiplient), beaucoup moins en développant les formules. En dimension <i>n</i>, le déterminant mesure de la même façon le facteur de volume ; il sert peu dans les réseaux de neurones, sauf dans les « flots normalisants », des modèles génératifs qui doivent suivre exactement comment la densité de probabilité est dilatée.</p>
+
+<h4>1.5 Composer, c'est multiplier, et l'ordre compte</h4>
+<p>Appliquer B puis A à un vecteur v donne A(Bv). Cette composée est encore une transformation linéaire, donc elle a sa propre matrice, qu'on appelle le <b>produit</b> AB. Pour la trouver, il suffit de suivre <i>i</i> et <i>j</i> : la première colonne de AB est A appliquée à la première colonne de B, la seconde colonne est A appliquée à la seconde colonne de B. En développant :</p>
+<p class="formula"><span class="mat"><span><i>a</i><i>b</i></span><span><i>c</i><i>d</i></span></span> <span class="mat"><span><i>e</i><i>f</i></span><span><i>g</i><i>h</i></span></span> = <span class="mat"><span><i>ae + bg</i><i>af + bh</i></span><span><i>ce + dg</i><i>cf + dh</i></span></span></p>
+<p>Chaque coefficient du produit est le produit scalaire d'une ligne de A avec une colonne de B. Cette règle, qui paraît arbitraire quand on l'apprend par cœur, est entièrement dictée par la composition.</p>
+<p>Attention à l'ordre d'écriture : <b>AB signifie « B d'abord, puis A »</b>, parce que le vecteur est écrit à droite et que la matrice la plus proche de lui agit la première. Et cet ordre compte. Prenons une rotation de 90° R = [0 −1 ; 1 0] et le cisaillement C = [1 1 ; 0 1] :</p>
+<p class="formula">RC = <span class="mat"><span><i>0</i><i>−1</i></span><span><i>1</i><i>1</i></span></span> &nbsp;&nbsp; mais &nbsp;&nbsp; CR = <span class="mat"><span><i>1</i><i>−1</i></span><span><i>1</i><i>0</i></span></span></p>
+<p>Cisailler puis tourner n'est pas la même chose que tourner puis cisailler : dans le premier cas la direction privilégiée du glissement tourne avec la figure, dans le second elle reste horizontale. Le produit matriciel n'est donc <b>pas commutatif</b>, et cela dès la dimension 2. Il faut le dire nettement, car on lit parfois que la non-commutativité n'apparaît qu'en dimension 3 : ce sont les <i>rotations</i> qui commutent dans le plan (tourner de 30° puis de 50° revient à tourner de 50° puis de 30°), pas les matrices en général. En dimension 3, même les rotations cessent de commuter (section 2.2).</p>
+<p>Deux propriétés compensent cette perte :</p>
+<ul>
+<li><b>L'associativité</b> : (AB)C = A(BC). Composer trois transformations ne dépend pas de la façon dont on les regroupe, seulement de leur ordre. On verra (section 2.6) que le regroupement change pourtant énormément le coût du calcul.</li>
+<li><b>La distributivité</b> : A(B + C) = AB + AC. C'est elle qui permet d'écrire une matrice comme une somme de morceaux simples (section 3.3) ou d'ajouter une petite correction à une matrice entraînée (LoRA, section 7.4).</li>
+</ul>
+
+<h4>1.6 Inverse, noyau et rang</h4>
+<p>Une transformation est <b>inversible</b> si l'on peut la défaire : il existe une matrice A<sup>−1</sup> telle que A<sup>−1</sup>A = AA<sup>−1</sup> = I, la matrice identité. Pour une 2 × 2, la formule est explicite :</p>
+<p class="formula">A<sup>−1</sup> = <sup>1</sup>⁄<sub>(ad − bc)</sub> <span class="mat"><span><i>d</i><i>−b</i></span><span><i>−c</i><i>a</i></span></span></p>
+<p>Elle n'a de sens que si le déterminant est non nul. Une projection, de déterminant 0, ne peut pas être défaite : elle envoie toute une droite de vecteurs sur l'origine, et une fois ces vecteurs confondus on ne peut plus les distinguer. Cet ensemble de vecteurs envoyés sur zéro s'appelle le <b>noyau</b>. L'inverse d'un produit se prend dans l'ordre inverse, (AB)<sup>−1</sup> = B<sup>−1</sup>A<sup>−1</sup>, comme on retire ses chaussures avant ses chaussettes.</p>
+<p>Le <b>rang</b> d'une matrice est la dimension de son image, c'est-à-dire de l'ensemble des vecteurs qu'elle peut produire. Une 2 × 2 inversible a le rang 2 (elle atteint tout le plan), une projection le rang 1 (une droite), la matrice nulle le rang 0. Le rang est aussi le nombre de colonnes indépendantes. Cette notion paraît modeste en dimension 2 ; elle devient centrale en grande dimension, où une matrice 4 096 × 4 096 peut n'avoir « en pratique » qu'un rang de quelques dizaines (sections 3.4 et 7.4).</p>
+<p>En calcul numérique, on évite presque toujours de calculer un inverse. Pour résoudre Ax = b, on utilise une factorisation (LU, QR, Cholesky), plus rapide et plus précise. En PyTorch, <code>torch.linalg.solve(A, b)</code> plutôt que <code>torch.linalg.inv(A) @ b</code>.</p>
+
+<h4>1.7 Valeurs propres : les directions qui ne tournent pas</h4>
+<p>La plupart des vecteurs changent de direction quand on leur applique une matrice. Certains, pourtant, sont seulement étirés : Av = λv. On dit que v est un <b>vecteur propre</b> de A et λ la <b>valeur propre</b> associée. Pour la matrice symétrique S = [2 1 ; 1 2], les deux diagonales sont propres : (1, 1) est envoyé sur (3, 3), étiré d'un facteur 3, et (1, −1) sur (1, −1), inchangé (λ = 1). Dans la base formée par ces deux directions, S n'est plus qu'une dilatation diag(3, 1).</p>
+<p>Les valeurs propres sont les racines du polynôme caractéristique det(A − λI) = λ² − (a + d)λ + (ad − bc). Leur somme est la <b>trace</b> a + d et leur produit le déterminant. Une rotation d'angle θ (θ ≠ 0, π) n'a aucune direction invariante : ses valeurs propres sont les nombres complexes e<sup>±iθ</sup>. Un cisaillement n'a qu'une seule direction propre (l'axe horizontal), et ne peut donc pas être ramené à une dilatation : il n'est pas <b>diagonalisable</b>.</p>
+<p>Les valeurs propres disent ce qui se passe quand on applique la même matrice de nombreuses fois. A<sup>k</sup>v est dominé par la direction propre de plus grande valeur propre en module : si elle dépasse 1, le vecteur explose ; si toutes sont inférieures à 1, il s'éteint. C'est exactement le problème des réseaux récurrents, qui appliquent la même matrice de poids à chaque pas de temps : les gradients <i>explosent</i> ou <i>s'évanouissent</i> selon le rayon spectral de cette matrice (voir le dossier Transformer, section 1.2). C'est aussi, en pratique, la raison d'être des initialisations soignées (section 5.7).</p>
+<h4>1.8 Changer de base : une même transformation, plusieurs matrices</h4>
+<p>La matrice d'une transformation dépend de la base choisie. Les coordonnées (3, 2) du vecteur v n'ont de sens que relativement à <i>i</i> et <i>j</i> ; si l'on prend deux autres vecteurs de référence, la même flèche aura d'autres coordonnées, et la même transformation une autre matrice. Si les colonnes d'une matrice P contiennent les nouveaux vecteurs de base, exprimés dans l'ancienne, la matrice de la transformation A dans la nouvelle base est</p>
+<p class="formula">A' = P<sup>−1</sup> A P</p>
+<p>La lecture de droite à gauche est toujours la même : P traduit les nouvelles coordonnées dans les anciennes, A agit, P<sup>−1</sup> retraduit. Deux matrices liées de cette façon sont dites <b>semblables</b> : elles décrivent la même transformation vue par deux observateurs. Elles ont donc le même déterminant, la même trace, le même rang et les mêmes valeurs propres, qui sont des propriétés de la transformation et non de la façon de l'écrire.</p>
+<p>Le meilleur choix de base est celui des vecteurs propres, quand il existe : la matrice y devient diagonale. Pour S = [2 1 ; 1 2], la base des deux diagonales (1, 1) et (1, −1) donne exactement diag(3, 1). La même idée calcule les nombres de Fibonacci : la matrice [1 1 ; 1 0] fait passer de (F<sub>n+1</sub>, F<sub>n</sub>) à (F<sub>n+2</sub>, F<sub>n+1</sub>), ses valeurs propres sont le nombre d'or φ ≈ 1,618 et −1/φ ≈ −0,618, et sa puissance trentième contient F<sub>30</sub> :</p>
+<pre class="code">A = torch.tensor([[2., 1.], [1., 2.]])
+P = torch.tensor([[1., 1.], [1., -1.]])          # colonnes : les deux diagonales
+print(torch.linalg.inv(P) @ A @ P)
+F2 = torch.tensor([[1., 1.], [1., 0.]])
+print(torch.linalg.matrix_power(F2, 30)[0, 1].item())
+print(torch.linalg.eigvalsh(F2))</pre>
+<div class="mx-out">tensor([[3., 0.],
+        [0., 1.]])
+832040.0
+tensor([-0.6180,  1.6180])</div>
+<p>Ce point de vue éclaire un fait important pour les réseaux de neurones : leurs coordonnées internes n'ont en général pas de sens privilégié. Si l'on multiplie la sortie d'une couche par une matrice inversible P et l'entrée de la couche suivante par P<sup>−1</sup>, le réseau calcule exactement la même fonction. Rien n'oblige donc un neurone individuel à représenter un concept lisible, ce qui complique l'interprétation des modèles (dossier Transformer, <a href="#transformer-9.3">section 9.3</a>). Seules les non-linéarités appliquées coordonnée par coordonnée, comme ReLU, brisent cette symétrie et donnent un rôle particulier à la base de départ.</p>
+<div class="box"><div class="box-t">Ce qu'il faut retenir de la partie I</div>
+<ul>
+<li>Une matrice est une fonction linéaire ; ses colonnes sont les images des vecteurs de base.</li>
+<li>Le produit AB est la composée « B puis A » ; il est associatif mais pas commutatif, dès la dimension 2.</li>
+<li>Le déterminant mesure le changement d'aire ; nul, il signale une perte d'information irréversible.</li>
+<li>Le rang compte les dimensions effectivement atteintes ; les valeurs propres, les directions simplement étirées.</li>
+</ul></div>

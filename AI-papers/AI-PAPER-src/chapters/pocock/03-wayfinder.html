@@ -1,0 +1,103 @@
+<h3 class="part" id="pocock-3">III. /wayfinder : une carte pour un chantier trop gros</h3>
+
+<p>Certaines idées ne tiennent pas dans une session : un projet qui part de rien, une fonction qui touche dix modules, une migration dont personne ne voit encore le chemin. <code>/ask-matt</code> le présente comme le flux le plus exigeant du dépôt, à réserver à ce cas : « jamais pour une fonction bien délimitée ». Là où <code>/grill-with-docs</code> affûte une idée qu'on peut tenir dans une session, <code>/wayfinder</code> sert à celle qu'on ne peut pas tenir. Il dresse une <a href="#g-carte-de-decisions">carte de décisions</a> dans le suivi de tickets, puis la parcourt une décision par session, jusqu'à ce que le chemin soit clair.</p>
+
+<h4>3.1 Planifier, pas faire</h4>
+<p>Le vocabulaire est celui de l'orientation. La <b>destination</b> est ce que le chantier doit atteindre : une spécification à transmettre, une décision à verrouiller avant de planifier, ou une transformation faite sur place, comme une migration de structure de données. La nommer est le premier acte, parce qu'elle fixe le périmètre et façonne chaque ticket. Entre ici et la destination, il y a du <b>brouillard</b> : le chemin n'est pas visible. Le travail consiste à le trouver, pas à « charger vers la destination ».</p>
+<p>Par défaut, wayfinder <b>planifie</b>. Chaque ticket est une question dont la résolution est une décision, pas une tranche de construction à exécuter. La carte est finie quand il ne reste rien à décider avant de construire. L'envie de se mettre à coder est, dit le skill, le signe qu'on a atteint le bord de la carte et qu'il est temps de passer la main. Une carte peut lever cette règle dans ses notes, mais ce n'est pas l'usage.</p>
+
+<h4>3.2 La carte et ses tickets</h4>
+<p>La carte est un ticket unique, étiqueté <code>wayfinder:map</code>. C'est un <b>index</b>, pas un entrepôt : une décision vit à un seul endroit, son ticket, et la carte ne fait que la résumer et pointer vers lui. Son corps a cinq sections :</p>
+<ul>
+<li><b>Destination</b> : une ou deux lignes, que chaque session relit avant de choisir un ticket ;</li>
+<li><b>Notes</b> : le domaine, les skills que chaque session doit consulter, les préférences valables pour tout le chantier ;</li>
+<li><b>Decisions so far</b> : une ligne par ticket fermé, son titre (en lien) et la réponse en une phrase ;</li>
+<li><b>Not yet specified</b> : le brouillard, ce qu'on devine sans pouvoir encore le formuler en question ;</li>
+<li><b>Out of scope</b> : ce qu'on a écarté du chantier.</li>
+</ul>
+<p>Les tickets ouverts n'y figurent pas : ce sont les tickets enfants de la carte, qu'on retrouve par une requête. Chaque ticket ne contient que sa question, dimensionnée pour une session d'agent d'environ 100 000 jetons, et porte une étiquette de type. Le skill demande qu'on désigne toujours carte et tickets par leur <b>titre</b>, jamais par un numéro nu : une liste de <code>#42, #43, #44</code> est illisible, une liste de titres se lit d'un coup d'œil.</p>
+<table class="chap-table">
+<tr><th>Type</th><th>Mode</th><th>Résolu par</th></tr>
+<tr><td>research</td><td>AFK</td><td>sous-agent research</td></tr>
+<tr><td>prototype</td><td>HITL</td><td>skill prototype</td></tr>
+<tr><td>grilling</td><td>HITL</td><td>grilling + domain-modeling</td></tr>
+<tr><td>task</td><td>l'un ou l'autre</td><td>le travail fait</td></tr>
+</table>
+<p>HITL (<i>human in the loop</i>) signifie que le ticket se résout dans un échange en direct avec la personne : l'agent ne tient jamais sa part à sa place, et un agent qui répondrait lui-même à ses questions aurait enfreint la règle. AFK (<i>away from keyboard</i>) signifie que l'agent le résout seul. Un ticket <b>research</b> va chercher dans la documentation ou les API externes un fait dont dépend une décision. Un ticket <b>prototype</b> fabrique un artefact grossier pour réagir à quelque chose de concret. Un ticket <b>grilling</b> est la conversation, le cas ordinaire. Un ticket <b>task</b> est le seul qui fait au lieu de décider : créer un compte pour juger une API, obtenir un accès, déplacer des données pour en voir la forme. Il n'a sa place sur la carte que parce qu'il débloque une décision.</p>
+<p>Les tickets se bloquent entre eux par la relation de dépendance <b>native</b> du suivi de tickets. Le skill y tient parce qu'elle rend la frontière visible dans l'interface même du suivi. Un ticket est <b>débloqué</b> quand tous ses bloqueurs sont fermés. La <b>frontière</b> est l'ensemble des tickets ouverts, débloqués et non réclamés. Une session <b>réclame</b> un ticket en se l'assignant, avant tout travail, pour que les sessions parallèles l'évitent.</p>
+
+<h4>3.3 Brouillard et hors-périmètre</h4>
+<p>La carte est volontairement incomplète. Pour savoir si une chose devient un ticket ou reste dans le brouillard, on se demande si l'on peut <b>formuler</b> la question précisément maintenant, pas si l'on peut y <b>répondre</b>. Une question nette mais bloquée devient un ticket bloqué. Une préoccupation encore floue va dans « Not yet specified », sans être découpée d'avance en morceaux de la taille d'un ticket : une zone de brouillard peut donner plusieurs tickets, ou aucun, quand la frontière l'atteint. Chaque ticket résolu dissipe le brouillard devant lui.</p>
+<p>Le hors-périmètre est autre chose : ce n'est pas du brouillard, puisque le brouillard s'amasse toujours <i>vers</i> la destination. Ce qui est au-delà est écarté consciemment, et n'en revient que si l'on redessine la destination, sous forme d'un nouveau chantier. Un ticket qui s'avère hors-périmètre est fermé, et une ligne de la section « Out of scope » dit pourquoi. Il ne figure pas dans « Decisions so far », qui ne garde que le chemin réellement parcouru.</p>
+
+<h4>3.4 Deux modes</h4>
+<p>On lance <code>/wayfinder</code> de deux façons. Dans les deux, <b>une session ne résout jamais plus d'un ticket</b>, sauf les tickets de recherche.</p>
+<p><b>Dresser la carte</b>, avec une idée vague :</p>
+<ol>
+<li>nommer la destination par une séance de grilling et domain-modeling ;</li>
+<li>cartographier la frontière par un second grilling, cette fois <b>en largeur</b>, sur tout l'espace plutôt qu'en profondeur. S'il n'en sort aucun brouillard, le chantier tient en une session : pas besoin de carte, et l'agent demande comment continuer ;</li>
+<li>créer la carte : destination et notes remplies, décisions vides, brouillard esquissé ;</li>
+<li>créer les tickets qu'on sait formuler, puis, dans une seconde passe, poser les dépendances (il faut les numéros avant de pouvoir les citer) ;</li>
+<li>lancer un sous-agent de recherche par ticket <code>research</code>, en parallèle, chacun avec un contexte neuf, qui consigne ses résultats sur une branche jetable <code>research/&lt;nom&gt;</code>, poussée mais jamais fusionnée ;</li>
+<li>s'arrêter. Dresser la carte est le travail d'une session ; on n'y résout rien à la main.</li>
+</ol>
+<p><b>Parcourir la carte</b>, avec la carte (et éventuellement un ticket) :</p>
+<ol>
+<li>charger la carte, sa vue d'ensemble, sans lire tous les tickets ;</li>
+<li>prendre le ticket nommé, sinon le premier de la frontière, et le réclamer avant tout travail ;</li>
+<li>le résoudre selon son type, lu sur l'étiquette et non dans le corps, en consultant au besoin les tickets voisins ou fermés et les skills que les notes désignent ;</li>
+<li>consigner : la réponse en commentaire, le ticket fermé, une ligne ajoutée à « Decisions so far » ;</li>
+<li>créer les tickets que la réponse fait apparaître, faire passer en tickets le brouillard devenu formulable (et l'effacer de « Not yet specified »), écarter ce qui sort du périmètre, corriger ce que la décision invalide.</li>
+</ol>
+<p>Le skill prévient que la personne peut traiter plusieurs tickets débloqués en parallèle : d'autres sessions modifient alors le suivi au même moment.</p>
+
+<h4>3.5 Où vit la carte</h4>
+<p>Le skill ne dit pas comment le suivi de tickets représente carte, enfants et dépendances ; il renvoie à la section « Wayfinding operations » de <code>docs/agents/issue-tracker.md</code>. Les deux modèles fournis diffèrent nettement :</p>
+<ul>
+<li><b>GitHub</b> : la carte est un ticket étiqueté <code>wayfinder:map</code>, les tickets sont ses <i>sub-issues</i>, les dépendances sont les <i>issue dependencies</i> natives (<code>gh issue edit N --add-blocked-by M</code>, depuis <code>gh</code> 2.94). Réclamer, c'est <code>gh issue edit N --add-assignee @me</code>. La frontière se lit dans l'interface de GitHub ;</li>
+<li><b>Markdown local</b> : la carte est <code>.scratch/&lt;chantier&gt;/map.md</code>, chaque ticket un fichier <code>issues/NN-titre.md</code> avec trois lignes d'en-tête, <code>Type:</code>, <code>Status:</code> (<code>open</code>, <code>claimed</code>, <code>resolved</code>) et <code>Blocked by:</code>. Réclamer, c'est écrire <code>Status: claimed</code> ; résoudre, c'est ajouter une section <code>## Answer</code>.</li>
+</ul>
+
+<h4>3.6 Une carte réelle</h4>
+<p>Le dépôt <code>lazyvim-book</code> de l'auteur contient une carte en Markdown local. Sa destination : un clone en SvelteKit du site du livre <i>LazyVim for Ambitious Developers</i>, page pour page, avec trois ajouts, un index du livre dans un fichier canonique, un menu de recherche sur le modèle de celui d'Omarchy, et une page de glossaire. Ses notes fixent le vocabulaire (« entrée d'index » = terme, chapitre, ancre), les skills à consulter (<code>research</code>, <code>grilling</code> et <code>domain-modeling</code>, <code>prototype</code> pour le menu, <code>tdd</code> pour l'extraction) et une contrainte : aucune publication avant l'accord de l'auteur du livre.</p>
+<p>La session qui a dressé la carte a créé douze tickets et lancé cinq recherches en parallèle. Les cinq sont résolues : inventaire du site (26 adresses, 94 listings de code, 70 777 mots de prose), architecture de rendu (SvelteKit 2 et Svelte 5 en rendu statique, construction de 41 pages mesurée à 2,37 s), extraction de l'index (428 entrées, toutes ancrées), comportement du menu d'Omarchy, corpus du glossaire (149 concepts). Sept tickets restent ouverts (figure 2).</p>
+
+<figure class="fig">
+<svg viewBox="0 0 640 200" width="100%" role="img" aria-label="Graphe des tickets de la carte lazyvim-book">
+<rect class="hn-gy" x="8" y="10" width="60" height="28" rx="4"/><text class="hn-t" x="18" y="29">01 R</text>
+<rect class="hn-gy" x="8" y="50" width="60" height="28" rx="4"/><text class="hn-t" x="18" y="69">02 R</text>
+<rect class="hn-gy" x="8" y="90" width="60" height="28" rx="4"/><text class="hn-t" x="18" y="109">03 R</text>
+<rect class="hn-gy" x="8" y="130" width="60" height="28" rx="4"/><text class="hn-t" x="18" y="149">04 R</text>
+<rect class="hn-gy" x="8" y="170" width="60" height="28" rx="4"/><text class="hn-t" x="18" y="189">10 R</text>
+<rect class="hn-hl" x="150" y="30" width="76" height="28" rx="4"/><text class="hn-t" x="160" y="49">05 G</text>
+<rect class="hn-hl" x="150" y="100" width="76" height="28" rx="4"/><text class="hn-t" x="160" y="119">06 G</text>
+<rect class="hn-hl" x="150" y="160" width="76" height="28" rx="4"/><text class="hn-t" x="160" y="179">11 G</text>
+<rect class="hn-hl" x="240" y="0" width="70" height="24" rx="4"/><text class="hn-t" x="250" y="17">09 T</text>
+<rect class="hn-n" x="330" y="30" width="76" height="28" rx="4"/><text class="hn-t" x="340" y="49">08 G</text>
+<rect class="hn-n" x="330" y="100" width="76" height="28" rx="4"/><text class="hn-t" x="340" y="119">07 P</text>
+<rect class="hn-n" x="330" y="160" width="76" height="28" rx="4"/><text class="hn-t" x="340" y="179">12 P</text>
+<path class="hn-e" d="M68,24 L148,40" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M68,64 L148,46" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M68,144 L148,52" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M68,64 L148,108" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M68,104 L148,112" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M68,144 L148,118" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M68,104 L148,168" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M68,184 L148,176" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M226,44 L328,44" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M300,24 L340,30" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M226,114 L328,114" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M226,174 L328,174" marker-end="url(#hn-ar)"/>
+<text class="hn-xs" x="430" y="40">R research, G grilling,</text>
+<text class="hn-xs" x="430" y="54">P prototype, T task</text>
+<text class="hn-xs" x="430" y="90">gris : résolu</text>
+<text class="hn-xs" x="430" y="104">bleu : frontière</text>
+<text class="hn-xs" x="430" y="118">blanc : bloqué</text>
+</svg>
+<figcaption>Figure 2. Les tickets de la carte <code>lazyvim-book</code>, fin novembre 2026. Les recherches sont faites ; la frontière compte trois tickets de grilling (le contrat de parité, la politique de l'index et du menu, le glossaire) et une tâche (obtenir l'accord de l'auteur du livre). Les deux prototypes et la décision de livraison attendent.</figcaption>
+</figure>
+
+<p>Le brouillard de la carte est instructif : cinq zones, chacune avec ce dont elle dépend, par exemple « savoir si le menu est disponible sur tout le site ou seulement dans les pages du cours (dépend du prototype) ». Le hors-périmètre l'est aussi : pas de publication sans permission, pas de paiement réel, pas de comptes ni de recherche plein texte. Chaque ligne évite une discussion à une session future.</p>
+
+<h4>3.7 Après la carte</h4>
+<p>Quand la frontière est vide et le brouillard dissipé, la carte <b>passe la main</b> ; elle ne construit pas. On rejoint le flux principal à <code>/to-spec</code>, qui condense les décisions liées en un plan constructible, puis <code>/to-tickets</code> et <code>/implement</code>. Passer directement de la carte à <code>/implement</code> jetterait le détail des tickets de décision ; on ne le fait que si le chantier s'est révélé petit.</p>

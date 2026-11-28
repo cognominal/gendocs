@@ -1,0 +1,92 @@
+<h3 class="part" id="pocock-4">IV. Les deux skills dans tuios</h3>
+
+<p>Les skills de Matt Pocock ne savent rien de tuios, et tuios ne sait rien d'eux. Un agent qui interroge ou qui parcourt une carte n'est, pour tuios, qu'un agent Claude Code dans un panneau, avec ses états, son contexte et ses sous-agents. Ce qui suit dit ce que tuios montre de ces skills, ce qu'il permet d'en faire en parallèle, et où les deux modèles ne coïncident pas. Les gestes de tuios sont décrits en détail dans le dossier précédent ; on y renvoie par numéro de section.</p>
+
+<h4>4.1 Ce que la vue des agents montre d'une interview</h4>
+<p>Une ronde de grilling est un tour de parole qui finit sur des questions. Pour le harnais, le tour est simplement terminé : le crochet <code>Stop</code> de Claude Code le signale, et tuios classe l'agent dans « Ready for review », avec pour message la première ligne de la réponse (section <a href="#tuios-4.1">4.1</a> du dossier tuios). Ce n'est pas un état <code>needs_input</code> : tuios ne sait pas qu'une ronde attend des réponses. Il faut donc lire le groupe « Ready for review » comme une file de rondes en attente, et non comme une file de travaux finis. Une note de panneau lève l'ambiguïté (section <a href="#tuios-2.2">2.2</a>) :</p>
+<pre class="code">tuios note set -w index-menu 'grilling ronde 3 : politique du menu'</pre>
+<p>Le cas change quand l'agent pose une question par l'outil <code>AskUserQuestion</code>, ce que le skill ne demande pas mais que l'agent fait parfois pour une question fermée. Elle passe par le crochet <code>PermissionRequest</code> ; tuios la rapporte comme <code>needs_input</code> de genre <code>question</code>, avec le texte de la première question, et la vue des agents permet d'y répondre sans changer de panneau, chiffres <kbd>1</kbd> à <kbd>9</kbd> pour les options (section <a href="#tuios-4.4">4.4</a>). Une ronde ordinaire, elle, se répond en tapant dans le panneau, ou par <kbd>r</kbd> dans la vue des agents, qui envoie un texte à l'agent.</p>
+<p>Deux comportements de tuios jouent sur une interview qu'on laisse en suspens. Un agent au repos depuis plus d'une heure passe tout seul sur l'étagère « Settled » (section <a href="#tuios-2.1">2.1</a>) : une interview interrompue pour la nuit n'encombre pas la vue, et revient d'elle-même dès qu'on répond et que l'agent finit son tour. Et si l'on quitte l'agent, sa conversation reste reprenable par <kbd>y</kbd> sur sa ligne de reprise (section <a href="#tuios-3.1">3.1</a>), ce qui vaut mieux qu'un <code>/handoff</code> pour reprendre la même interview le lendemain.</p>
+
+<h4>4.2 Surveiller la smart zone</h4>
+<p>L'hygiène du contexte de la section 1.3 demande de garder l'interview, la spécification et les tickets dans une fenêtre, sous 150 000 jetons. Avec la ligne d'état branchée (<code>tuios integration install claude-code --statusline</code>), le rail affiche pour chaque agent son modèle, son coût et son contexte, en pourcentage et en jetons ; tuios signale aussi le passage de 80 %. Sur un modèle à fenêtre d'un million de jetons, 80 % est bien au-delà de la smart zone : c'est le nombre de jetons qu'il faut regarder, pas le pourcentage. Quand il approche de 150 000 au milieu de l'interview, l'arbre de la section 1.4 s'applique : continuer si l'on est presque au bout, sinon <code>/compact</code> avec une consigne qui nomme les décisions à garder. Un <code>/clear</code> n'a d'intérêt qu'entre deux phases, et la conversation vidée reste reprenable.</p>
+<p>Le rail montre aussi le nombre de sous-agents en cours, que les crochets <code>SubagentStart</code> et <code>SubagentStop</code> tiennent à jour. Pendant une ronde, c'est la trace visible de la règle « les faits sont l'affaire de l'agent » : un compteur à 2 signifie que deux recherches de faits tournent pendant qu'on répond au reste de la frontière.</p>
+
+<h4>4.3 Les faits par délégation</h4>
+<p>Le grilling lance ses sous-agents par le mécanisme du harnais, dans le même panneau. tuios offre une autre voie quand la recherche est longue ou qu'on veut la suivre à part : <code>tuios delegate</code> démarre un agent dans un panneau à lui, et sa réponse revient comme un courrier.</p>
+<pre class="code">tuios delegate 'Quel est le comportement exact du menu d'Omarchy
+  quand la liste filtrée est vide ? Cite le code.' \
+  --role research --wait 10m</pre>
+<p>Le rôle <code>research</code> reçoit le droit de lecture ; la réponse arrive sous le titre « Delegated task done: research » (section <a href="#tuios-6.3">6.3</a>). C'est utile quand la question demande une exploration de plusieurs minutes que l'agent principal n'a pas à porter dans son contexte, ce qui est l'esprit même du skill.</p>
+<p>À l'inverse, un agent ne doit jamais trancher une décision à la place de la personne. Si un agent qui travaille seul (un sous-agent de recherche, un ticket AFK) bute sur une décision, <code>tuios ask-human</code> la pose dans la boîte de réception, sous « Questions », où seule une personne peut répondre :</p>
+<pre class="code">tuios ask-human 'Index : inclure les pages annexes ?' \
+  -o 'chapitres seuls' -o 'tout le site' --no-wait</pre>
+<p>La question tient en une ligne de 160 octets au plus, avec neuf options au plus. Avec <code>--no-wait</code>, la réponse revient plus tard par courrier, marquée comme venant d'une personne (<code>verified_human</code>) : l'agent sait qu'elle ne vient pas d'un autre agent.</p>
+
+<h4>4.4 Une carte, plusieurs panneaux</h4>
+<p>La règle « un ticket par session » de wayfinder s'accorde bien avec tuios : <b>un ticket, un panneau</b>. On ouvre un agent par ticket de la frontière, on le nomme d'après le ticket, on le ferme quand le ticket est résolu. Rien ne se perd à la fermeture, puisque la carte garde l'état du chantier et que la conversation reste reprenable. La carte <code>lazyvim-book</code> a quatre tickets dans sa frontière ; on peut lancer les trois grillings de front :</p>
+<pre class="code">for t in 05 06 11; do
+  tuios start-agent claude --name "lvb-$t" --print-id \
+    --prompt "/wayfinder .scratch/lazyvim-book-sveltekit ticket $t"
+done</pre>
+<p>Ce sont des tickets HITL : chaque panneau attendra la personne. Trois interviews de front se mènent ronde par ronde dans la vue des agents, où chacune apparaît dans « Ready for review » quand sa ronde est prête. Au-delà de trois, on perd le fil des décisions ; le gain du parallèle tient surtout au temps que l'agent passe à explorer entre deux rondes. Le ticket 09, une tâche (obtenir l'accord de l'auteur du livre), n'a pas besoin d'agent : c'est un courriel à écrire.</p>
+
+<div class="box"><div class="box-t">La course à la réclamation</div>
+Sur GitHub, réclamer un ticket, c'est se l'assigner ; deux sessions qui essaient en même temps voient l'assignation de l'autre. En Markdown local, c'est écrire <code>Status: claimed</code> dans un fichier, sans verrou : deux panneaux qui prennent « le premier ticket de la frontière » au même moment prennent le même. Le remède est simple : nommer le ticket dans la consigne de chaque panneau, comme ci-dessus, au lieu de laisser chacun choisir. Les tickets de recherche ne posent pas ce problème, puisqu'une seule session les lance tous.</div>
+
+<p>Les tickets de recherche, eux, sont AFK : la session qui dresse la carte les lance en sous-agents parallèles, sur des branches jetables <code>research/&lt;nom&gt;</code>. On peut aussi les confier à <code>tuios delegate --role research --isolation worktree</code>, un agent par ticket dans son propre <a href="#g-worktree">worktree</a>. Le worktree part du commit de la copie de travail, sans les changements non validés : il faut avoir validé la carte et ses tickets avant de déléguer, faute de quoi l'agent délégué ne les voit pas.</p>
+
+<h4>4.5 La frontière en une commande</h4>
+<p>Sur GitHub, la frontière se lit dans l'interface. En Markdown local, il faut ouvrir chaque fichier. Le script suivant la calcule : les tickets ouverts dont tous les bloqueurs sont résolus.</p>
+<pre class="code">#!/bin/sh
+# frontière d'une carte wayfinder en Markdown local
+cd "${1:-.}/issues" || exit 1
+for f in [0-9][0-9]-*.md; do
+  st=$(sed -n 's/^Status: *//p' "$f")
+  [ "$st" = open ] || continue
+  ok=1
+  for b in $(sed -n 's/^Blocked by: *//p' "$f" | tr ',' ' '); do
+    [ "$b" = none ] &amp;&amp; continue
+    grep -q '^Status: *resolved' "$b"-*.md || ok=0
+  done
+  [ $ok = 1 ] &amp;&amp; printf '%s  %-10s %s\n' "${f%%-*}" \
+    "$(sed -n 's/^Type: *//p' "$f")" "$(sed -n 's/^# //p;q' "$f")"
+done
+exit 0</pre>
+<p>Sur la carte <code>lazyvim-book</code>, il affiche les tickets 05, 06, 09 et 11, la frontière de la figure 2. Lancé dans un panneau scratch, ou appelé par la boucle de la section 4.4 à la place de la liste écrite à la main, il évite de tenir la frontière de tête.</p>
+
+<h4>4.6 La carte et le tableau des tâches</h4>
+<p>Le <a href="#g-tableau-de-taches">tableau des tâches</a> de tuios ressemble à un suivi de tickets, et l'on est tenté d'y poser la carte. C'est un contresens sur deux points.</p>
+<p>D'abord, <b>les cartes du tableau n'ont pas d'arêtes de dépendance</b>. On peut bloquer une carte (<code>tuios task block ID 'attend 05 et 09'</code>), avec une raison en texte, et la débloquer (<code>--clear</code>), mais rien ne la débloque quand un bloqueur se ferme. Or wayfinder tient à la dépendance native, qui rend la frontière calculable. Sur le tableau, la frontière se maintiendrait à la main.</p>
+<p>Ensuite, <b>la distribution automatique est faite pour exécuter</b>. En mode <code>auto</code>, le tableau démarre un agent par carte ouverte dans un worktree neuf, sur une branche <code>task/&lt;titre&gt;</code>, et vérifie le résultat par une commande (section <a href="#tuios-5.4">5.4</a>). Un ticket de grilling n'a rien à vérifier, et un agent lancé seul sur un ticket HITL attendrait une personne que personne n'a prévenue, ou, pire, déciderait à sa place. Le tableau convient donc mal aux tickets de décision. Deux usages restent raisonnables :</p>
+<ul>
+<li><b>un miroir de la frontière</b> : une carte par ticket de la frontière, avec <code>--ask-first</code> pour que rien ne démarre sans accord, et <code>attach --link</code> vers le ticket GitHub. Le tableau sert alors de vue d'ensemble à côté des autres chantiers, la carte wayfinder restant la source ;</li>
+<li><b>après la carte</b>. Une fois que <code>/to-spec</code> et <code>/to-tickets</code> ont produit des tickets d'implémentation, chacun avec ses critères d'acceptation, le tableau devient le bon outil : distribution <code>pull</code> ou <code>auto</code>, un worktree par ticket, une commande de vérification (les tests que <code>/tdd</code> aura écrits). C'est l'équivalent tuios de <code>/implement-spec</code>, qui fait la même chose avec des sous-agents dans un seul panneau.</li>
+</ul>
+
+<figure class="fig">
+<svg viewBox="0 0 640 150" width="100%" role="img" aria-label="Partage des rôles entre wayfinder et le tableau des tâches">
+<rect class="hn-bl" x="8" y="20" width="190" height="80" rx="4"/>
+<text class="hn-t" x="20" y="42">carte wayfinder</text>
+<text class="hn-xs" x="20" y="60">tickets de décision, HITL</text>
+<text class="hn-xs" x="20" y="74">dépendances natives</text>
+<text class="hn-xs" x="20" y="88">un panneau par ticket</text>
+<rect class="hn-n" x="226" y="40" width="170" height="40" rx="4"/>
+<text class="hn-t" x="238" y="58">to-spec, to-tickets</text>
+<text class="hn-xs" x="238" y="72">critères d'acceptation</text>
+<rect class="hn-gr" x="424" y="20" width="208" height="80" rx="4"/>
+<text class="hn-t" x="436" y="42">tableau des tâches</text>
+<text class="hn-xs" x="436" y="60">tickets d'implémentation</text>
+<text class="hn-xs" x="436" y="74">dispatch auto, worktrees</text>
+<text class="hn-xs" x="436" y="88">vérification par commande</text>
+<path class="hn-e" d="M198,60 L224,60" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M396,60 L422,60" marker-end="url(#hn-ar)"/>
+<path class="hn-ed" d="M103,100 L103,128 L528,128 L528,102" marker-end="url(#hn-ar)"/>
+<text class="hn-xs" x="200" y="142">miroir facultatif de la frontière, --ask-first</text>
+</svg>
+<figcaption>Figure 3. Décider sur la carte, exécuter sur le tableau. Le passage par la spécification transforme des décisions en tickets vérifiables ; seuls ceux-là supportent la distribution automatique.</figcaption>
+</figure>
+
+<h4>4.7 Ce qu'il faut configurer</h4>
+<p>Le tableau demande le droit <code>task</code> au panneau qui crée des cartes, et le droit <code>admin</code> pour changer le mode de distribution (section <a href="#tuios-4.7">4.7</a> du dossier tuios). Le skill tuios (<code>tuios --skill</code>) et les skills de Matt Pocock coexistent sans conflit : le premier dit à l'agent comment piloter tuios, les seconds comment conduire le travail. Il vaut la peine d'ajouter au bloc <code>## Agent skills</code> du <code>CLAUDE.md</code> une ligne qui relie les deux, par exemple « dans tuios, nomme le panneau d'après le ticket wayfinder et pose une note à chaque ronde de grilling ».</p>
+<p>Le skill <code>/handoff</code> mérite une précaution. Il écrit son document dans le dossier temporaire du système, que tuios ne protège pas et qu'un redémarrage efface. Pour un détour par <code>/prototype</code> qu'on reprendra le lendemain, il faut déplacer le document dans le dépôt, ou se passer du handoff : la ligne de reprise de tuios rouvre la conversation d'origine.</p>

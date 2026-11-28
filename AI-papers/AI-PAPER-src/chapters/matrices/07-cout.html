@@ -1,0 +1,90 @@
+<h3 class="part" id="mx-7">VII. Le coût des matrices : calcul, mémoire, matériel</h3>
+
+<p>Un modèle de langage se résume donc à des produits matriciels. Ce n'est pas qu'une curiosité mathématique : cela détermine combien coûte son entraînement, combien de jetons il peut produire par seconde, quelles puces on fabrique, et quelles astuces permettent de l'adapter ou de le compresser.</p>
+
+<h4>7.1 Compter les opérations</h4>
+<p>La règle de la section 2.6, 2mnp opérations pour un produit (m × n)(n × p), suffit à estimer le coût d'un modèle. Pour un jeton, chaque couche linéaire de forme n × p coûte 2np opérations, soit deux par paramètre (une multiplication et une addition). Une passe avant coûte donc environ <b>2N opérations par jeton</b> pour un modèle de N paramètres, auxquelles l'attention ajoute un terme proportionnel à la longueur du contexte. La passe arrière coûte le double, puisqu'elle fait deux produits par couche (gradient des entrées et gradient des poids, section 5.5). L'entraînement coûte donc environ <b>6N opérations par jeton</b>.</p>
+<p>Cette formule permet des estimations de tête. Llama 3 8B a été entraîné sur environ 15 000 milliards de jetons : 6 × 8 × 10<sup>9</sup> × 15 × 10<sup>12</sup> ≈ 7 × 10<sup>23</sup> opérations. GPT-3 (175 milliards de paramètres, 300 milliards de jetons, 2020) a demandé environ 3 × 10<sup>23</sup> opérations. Les lois d'échelle de Kaplan (2020) puis de Hoffmann, dites « Chinchilla » (2022), relient précisément ce budget de calcul C ≈ 6ND à la qualité atteinte, et recommandent environ 20 jetons d'entraînement par paramètre pour un budget donné (voir le dossier Transformer, section 7.6). Les modèles à <a href="#g-moe">mélange d'experts</a> trichent avec cette formule de façon légitime : DeepSeek-V3 a 671 milliards de paramètres, mais seuls 37 milliards sont activés pour chaque jeton, et c'est ce dernier chiffre qui compte pour le calcul.</p>
+
+<h4>7.2 Le GPU : une machine à multiplier des matrices</h4>
+<p>Un processeur classique exécute quelques instructions complexes très vite ; un GPU en exécute des milliers de simples en parallèle. Le produit matriciel s'y prête parfaitement : chacun des m·p coefficients du résultat se calcule indépendamment. Depuis l'architecture Volta (V100, 2017), les GPU NVIDIA contiennent en plus des <b>cœurs tensoriels</b> (<i>tensor cores</i>), des circuits qui ne savent faire qu'une chose : multiplier deux petites matrices (4 × 4 à l'origine, des tuiles plus grandes aujourd'hui) et ajouter le résultat à une troisième, D = AB + C, en un seul cycle. Google a suivi la même voie dès 2015 avec ses TPU, construits autour d'un « réseau systolique » de 128 × 128 multiplicateurs où les données traversent la grille comme le sang les cavités du cœur.</p>
+<p>Sur un H100 (2022), les cœurs tensoriels fournissent environ 989 téraFLOPS en bfloat16 (989 × 10<sup>12</sup> opérations par seconde, sans exploiter la parcimonie), contre environ 67 téraFLOPS pour les opérations ordinaires en float32. Toute opération qui n'est pas un produit matriciel (softmax, normalisation, activation) est donc près de quinze fois plus lente à nombre d'opérations égal, d'où l'intérêt de la <b>fusion de noyaux</b> : regrouper ces petites opérations dans le même passage que le produit qui les précède, pour ne pas relire les données en mémoire. <code>torch.compile</code> et FlashAttention font précisément cela.</p>
+<p>Pour qu'un produit matriciel aille vite, la difficulté n'est pas de calculer, mais d'amener les données aux unités de calcul. Les noyaux de produit découpent les matrices en <b>tuiles</b> (par exemple 128 × 128) qui tiennent dans la mémoire rapide de chaque unité de calcul. Chaque tuile du résultat est la somme, sur l'indice commun, de produits de tuiles de A et de B : c'est exactement la quatrième lecture du produit (section 2.7), la somme de produits extérieurs, appliquée par blocs. Chaque tuile chargée sert ainsi à 128 opérations au lieu d'une. Cette réutilisation est la clé de toute la section suivante.</p>
+
+<h4>7.3 Calcul contre mémoire : le modèle roofline</h4>
+<p>Un H100 lit sa mémoire principale (HBM3) à environ 3,35 téraoctets par seconde. Le rapport entre sa puissance de calcul et sa bande passante vaut donc 989 / 3,35 ≈ 295 : la puce peut faire environ <b>295 opérations par octet lu</b>. Une opération qui en fait moins est limitée par la mémoire (<i>memory-bound</i>) ; une opération qui en fait plus est limitée par le calcul (<i>compute-bound</i>). Ce rapport entre opérations et octets transférés s'appelle l'<b>intensité arithmétique</b>, et le graphique qui la met en abscisse, le modèle <b>roofline</b> (Samuel Williams, Andrew Waterman et David Patterson, 2009).</p>
+<p>Pour un produit de deux matrices n × n en bfloat16, on lit 2 × 2n² octets et on fait 2n³ opérations : l'intensité vaut n/2. Elle croît avec la taille, et dépasse 295 dès que n atteint environ 600. Les grands produits de l'entraînement, où le lot contient des millions de jetons, sont donc limités par le calcul, et les meilleures implémentations utilisent 40 à 60 % de la puissance théorique (le taux appelé MFU, <i>model FLOPs utilization</i>).</p>
+<figure class="fig">
+<svg viewBox="0 0 640 210" width="100%" role="img" aria-label="Modèle roofline : débit atteignable selon l'intensité arithmétique">
+<path class="mx-ax" d="M60 180 H600 M60 180 V20"/>
+<path d="M60 175 L330 45 L600 45" fill="none" stroke="#1d4ed8" stroke-width="2.2"/>
+<path class="mx-e" stroke-dasharray="3 2" d="M330 45 V180"/>
+<text class="mx-xs" x="330" y="194" text-anchor="middle">≈ 295 FLOP/octet</text>
+<text class="mx-s" x="330" y="207" text-anchor="middle">intensité arithmétique (échelle log)</text>
+<text class="mx-s" x="20" y="100" transform="rotate(-90 20 100)" text-anchor="middle">débit (log)</text>
+<text class="mx-t" x="465" y="38" text-anchor="middle">plafond de calcul : 989 TFLOPS</text>
+<text class="mx-t" x="150" y="112" transform="rotate(-25.7 150 112)">limité par la mémoire : 3,35 To/s</text>
+<circle cx="85" cy="163" r="5" class="mx-rd"/><text class="mx-s" x="96" y="168">décodage, lot de 1 (≈ 1 FLOP/octet)</text>
+<circle cx="250" cy="84" r="5" class="mx-hl"/><text class="mx-s" x="262" y="96">décodage, lot de 64</text>
+<circle cx="520" cy="45" r="5" class="mx-gr"/><text class="mx-s" x="520" y="66" text-anchor="middle">entraînement, préremplissage</text>
+</svg>
+<figcaption>Figure 8. Le modèle roofline pour un H100 en bfloat16. À gauche du coude, le débit est limité par la bande passante mémoire ; à droite, par la puissance de calcul. La génération jeton par jeton se situe tout en bas à gauche ; l'agrégation des requêtes en lots la déplace vers la droite.</figcaption>
+</figure>
+<p>La génération de texte est dans la situation inverse. Pendant le <b>décodage</b>, le modèle produit un jeton à la fois : chaque couche multiplie sa matrice de poids par un seul vecteur. Chaque poids de 2 octets est lu une fois et sert à 2 opérations : l'intensité arithmétique vaut environ 1, trois cents fois moins que le coude. Le GPU passe l'essentiel de son temps à attendre la mémoire. Pour un modèle de 8 milliards de paramètres en bfloat16, il faut lire 16 Go de poids par jeton, ce qui plafonne le débit d'une seule conversation autour de 3,35 To/s ÷ 16 Go ≈ 200 jetons par seconde, quelle que soit la puissance de calcul.</p>
+<p>Presque toutes les optimisations de l'inférence découlent de ce constat :</p>
+<ul>
+<li><b>Le traitement par lots</b> : servir 64 conversations à la fois transforme 64 produits matrice-vecteur en un produit matrice-matrice, qui lit les poids une seule fois. L'intensité est multipliée par 64, pour presque le même temps. C'est pourquoi un service d'inférence regroupe en permanence les requêtes de nombreux utilisateurs (<i>continuous batching</i>).</li>
+<li><b>Le préremplissage</b> (<i>prefill</i>) du prompt traite tous ses jetons d'un coup : c'est un produit matrice-matrice, limité par le calcul. Lire un long document est donc relativement rapide, et c'est la génération de la réponse qui est lente.</li>
+<li><b>La réduction des octets</b> : quantifier les poids (section 7.5) ou compresser le cache KV (GQA, MLA, section 6.5) accélère directement le décodage, même si cela ajoute des opérations.</li>
+<li><b>Le décodage spéculatif</b> : un petit modèle propose plusieurs jetons, que le grand vérifie en une seule passe, donc en un produit matrice-matrice (dossier Transformer, section 8.5).</li>
+</ul>
+
+<h4>7.4 LoRA : apprendre une correction de rang faible</h4>
+<p>Affiner un modèle de plusieurs milliards de paramètres sur une tâche particulière demande normalement de stocker un gradient et deux moments d'Adam pour chaque poids, soit plusieurs fois la taille du modèle. Edward Hu et ses collègues (Microsoft, 2021) partent d'une observation : la <i>modification</i> nécessaire des poids a, en pratique, un rang très faible. La méthode <b>LoRA</b> (<i>Low-Rank Adaptation</i>) gèle la matrice pré-entraînée W et n'apprend qu'une correction ΔW = BA, produit d'une matrice B de forme d × r et d'une matrice A de forme r × d, avec un rang r de 4 à 64 :</p>
+<p class="formula">y = x Wᵀ + (α/r) · x Aᵀ Bᵀ</p>
+<p>La matrice B est initialisée à zéro, si bien qu'au départ le modèle adapté est exactement le modèle d'origine. Et l'on calcule x Aᵀ Bᵀ de gauche à droite, en passant par un vecteur de dimension r, sans jamais former la matrice d × d de BA : c'est le choix de parenthésage de la section 2.6.</p>
+<pre class="code">class LoRALinear(nn.Module):
+    def __init__(self, base, r=8, alpha=16):
+        super().__init__()
+        self.base = base.requires_grad_(False)                   # W gelée
+        self.A = nn.Parameter(torch.randn(r, base.in_features) / r)
+        self.B = nn.Parameter(torch.zeros(base.out_features, r))  # B = 0 au départ
+        self.scale = alpha / r
+    def forward(self, x):
+        return self.base(x) + (x @ self.A.T @ self.B.T) * self.scale
+layer = LoRALinear(nn.Linear(4096, 4096, bias=False))
+print(sum(p.numel() for p in layer.parameters() if p.requires_grad),
+      sum(p.numel() for p in layer.parameters() if not p.requires_grad))
+x = torch.randn(3, 4096)
+print(torch.allclose(layer(x), layer.base(x)))</pre>
+<div class="mx-out">65536 16777216
+True</div>
+<p>Pour une matrice 4 096 × 4 096, on apprend 65 536 paramètres au lieu de 16,8 millions, 256 fois moins. Appliqué aux projections d'attention d'un modèle entier, LoRA réduit la mémoire d'entraînement d'un facteur proche de 3 et la taille de ce qu'il faut sauvegarder d'un facteur 10 000 (de 350 Go à 35 Mo pour GPT-3 dans l'article original), pour une qualité comparable à l'affinage complet. À la fin, on peut même ajouter BA à W une fois pour toutes, et le modèle adapté ne coûte rien de plus à l'inférence. QLoRA (Tim Dettmers et al., 2023) combine LoRA avec un modèle de base quantifié sur 4 bits, ce qui permet d'affiner un modèle de 65 milliards de paramètres sur un seul GPU de 48 Go. Le même principe de rang faible sous-tend la compression des clés et valeurs de MLA (section 6.5) et, d'une certaine façon, la <a href="#g-distillation">distillation</a> (<a href="#p86">fiche 86</a>), qui transfère le comportement d'un grand modèle dans un plus petit.</p>
+
+<h4>7.5 Quantifier : des matrices en 8, 4 ou 2 bits</h4>
+<p>La <b>quantification</b> remplace les coefficients en 16 bits par des entiers de 8 ou 4 bits, accompagnés d'un facteur d'échelle. Dans le schéma le plus simple, on découpe chaque ligne de W en groupes de 128 coefficients ; pour chaque groupe, on calcule s = max |w| / 7 et on stocke les entiers arrondis q = round(w/s), compris entre −7 et 7, avec le seul nombre s en 16 bits. La matrice est alors W ≈ S ⊙ Q : un produit coefficient par coefficient d'une matrice d'entiers et d'une matrice d'échelles, constante par blocs. Les poids d'un modèle de 8 milliards de paramètres passent de 16 Go à environ 4,5 Go, et le décodage, limité par la mémoire, va presque quatre fois plus vite.</p>
+<p>La difficulté vient des <b>valeurs aberrantes</b> (<i>outliers</i>). Dans les grands modèles, quelques coordonnées des activations prennent des valeurs cent fois plus grandes que les autres ; elles imposent une grande échelle à tout leur groupe et écrasent la précision des autres valeurs. LLM.int8() (Tim Dettmers et al., 2022) traite ces coordonnées à part en 16 bits. GPTQ (Elias Frantar et al., 2022) arrondit les poids un par un en corrigeant les poids restants pour compenser l'erreur, à l'aide de la matrice hessienne de la couche (section 3.2). D'autres méthodes multiplient les matrices par une rotation aléatoire avant de les quantifier : une rotation conserve les produits scalaires (section 2.4), et elle étale l'énergie des valeurs aberrantes sur toutes les coordonnées, comme on mélange un jeu de cartes. Une fois de plus, la bonne réponse à un problème d'ingénierie est une matrice orthogonale.</p>
+<p>Le matériel suit. Les GPU Hopper (H100) calculent en <a href="#g-fp8-fp4">FP8</a>, les Blackwell (B200, 2024) en FP4, avec une échelle par bloc de 16 ou 32 coefficients gérée par le circuit lui-même. DeepSeek-V3 (<a href="#p32">fiche 32</a>) a été entraîné en grande partie en FP8, et des modèles comme Kimi K2 ou DeepSeek-V4 (<a href="#p31">fiche 31</a>) sont distribués avec des poids quantifiés dès l'origine. Des expériences comme BitNet (Microsoft, 2023-2024) vont jusqu'à des poids ternaires (−1, 0, 1), soit environ 1,58 bit par poids : le produit matriciel n'a alors plus besoin de multiplications, seulement d'additions et de soustractions.</p>
+<p>L'effet des valeurs aberrantes et des échelles par bloc se mesure en quelques lignes. On quantifie en int8 une matrice 4 096 × 4 096 de petits poids, dont un seul coefficient vaut 1, cinquante fois l'écart-type des autres, avec une échelle unique pour toute la matrice, puis une par ligne, puis une par bloc de 64 coefficients :</p>
+<pre class="code">torch.manual_seed(0)
+W = torch.randn(4096, 4096) * 0.02
+W[0, 0] = 1.0                                       # une valeur aberrante
+def q8(W, block=None):
+    Wb = W.reshape(-1, block) if block else W.reshape(1, -1)
+    scale = Wb.abs().amax(1, keepdim=True) / 127
+    Wq = (Wb / scale).round().clamp(-127, 127).to(torch.int8)
+    return (Wq.float() * scale).reshape(W.shape)
+for b in [None, 4096, 64]:
+    e = (q8(W, b) - W).norm() / W.norm()
+    print(b, f'{e.item():.4f}')</pre>
+<div class="mx-out">None 0.1137
+4096 0.0089
+64 0.0059</div>
+<p>Avec une échelle unique, la valeur aberrante fixe un pas de 1/127 ≈ 0,008, presque la moitié de l'écart-type des poids : l'erreur relative atteint 11 %. Une échelle par ligne confine les dégâts à la première ligne et ramène l'erreur sous 1 % ; une échelle par bloc de 64 fait encore mieux, pour un coût de stockage de 2 octets par bloc, soit un quart de bit par poids. C'est exactement le compromis qu'ont adopté les formats de blocs du matériel récent, comme le MXFP4 des GPU Blackwell.</p>
+<div class="box"><div class="box-t">Ce qu'il faut retenir de la partie VII</div>
+<ul>
+<li>Un modèle de N paramètres coûte environ 2N opérations par jeton en inférence et 6N à l'entraînement.</li>
+<li>Les GPU et les TPU sont des machines à multiplier des matrices par tuiles ; tout le reste est relativement lent.</li>
+<li>Un H100 fait environ 295 opérations par octet lu : l'entraînement est limité par le calcul, le décodage par la mémoire, d'où les lots, la quantification et la compression du cache.</li>
+<li>LoRA apprend une correction BA de rang r ; la quantification stocke des entiers et des échelles par bloc.</li>
+</ul></div>

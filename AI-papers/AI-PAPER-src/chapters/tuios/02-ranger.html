@@ -1,0 +1,68 @@
+<h3 class="part" id="tuios-2">II. Ranger sans rien fermer</h3>
+
+<p>Le premier niveau de rangement ne libère pas de mémoire : il libère l'attention. Rien ne s'arrête, et tout revient d'un geste. C'est le bon outil pour une session ou un agent dont on aura besoin dans l'heure ou dans la journée.</p>
+
+<h4>2.1 Ranger un agent : l'étagère Settled</h4>
+<p>Un agent qui a fini son travail reste là : son tour terminé s'affiche dans le groupe « Ready for review » de la vue des agents, puis dans « Idle », et sa ligne occupe le rail. Pour l'écarter sans l'arrêter, on le <b>range</b> (<i>settle</i>) : <kbd>D</kbd> dans la vue des agents (<kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>i</kbd>) le pose sur l'étagère « Settled », de même que le bouton Settle de l'en-tête du panneau. Avec des marques, <kbd>D</kbd> range tous les agents marqués à la fois.</p>
+<p>Un agent rangé continue de tourner dans son panneau, mais il disparaît des groupes actifs, et le rail le replie dans sa ligne <code>+N at rest</code> (<kbd>Enter</kbd> sur cette ligne la déplie). Il revient de lui-même dès qu'il a besoin de quelqu'un :</p>
+<ul>
+<li>il pose une question ou attend une autorisation ;</li>
+<li>il signale une erreur ;</li>
+<li>il termine un tour ;</li>
+<li>il envoie du courrier ;</li>
+<li>il quitte le panneau.</li>
+</ul>
+<p>Il retourne alors dans le groupe que lui vaut son état, et y reste jusqu'au prochain rangement. <kbd>D</kbd> sur un agent rangé le sort de l'étagère, et <kbd>u</kbd> annule un rangement pendant dix secondes. Un agent qui attend une réponse ne peut pas être rangé : il faut d'abord lui répondre ou écarter sa demande, pour qu'aucune question ne soit enterrée par erreur. Enfin, un agent au repos depuis plus d'une heure passe tout seul dans Settled, sans aucun réglage.</p>
+<p>Le rangement appartient au démon, pas au client : c'est un champ du panneau (<code>settled</code> dans <code>tuios list-agents</code>), que voient tous les clients, l'interface web et les machines liées. Seule la personne peut ranger un agent ; un agent ne peut pas ranger les autres, ni se ranger lui-même.</p>
+
+<div class="box"><div class="box-t">Un crochet pour le rangement</div>
+Le crochet <code>after-settle</code> exécute une commande à chaque rangement fait par la personne. tuios n'arrête pas l'agent et ne ferme pas son panneau ; c'est le crochet qui peut agir. Il s'exécute dans le worktree de la session quand tuios en a créé un, et reçoit <code>TUIOS_WINDOW_ID</code>, <code>TUIOS_WORKTREE_PATH</code> et <code>TUIOS_SETTLE_REASON</code>. L'exemple de la documentation libère l'espace disque d'une compilation Rust :
+<pre class="code">[hooks]
+after-settle = '[ -n "$TUIOS_WORKTREE_PATH" ] &amp;&amp; cargo clean'</pre>
+Le démon lit la table <code>[hooks]</code> à son démarrage ; après une modification, <code>tuios config apply</code>, lancé d'un terminal hors de tuios, la recharge sans redémarrage.</div>
+
+<h4>2.2 Laisser une note de retour</h4>
+<p>Ranger une chose, c'est risquer d'oublier pourquoi on l'avait sortie. tuios attache à chaque session, et si l'on veut à chaque panneau, une <b>note</b> d'une ligne (200 octets au plus) qui dit à quoi sert la session ou ce qu'il reste à faire :</p>
+<pre class="code">tuios note set next: relancer la migration après le merge de #2448
+tuios note set -w build attend la CI
+tuios note get
+tuios note clear</pre>
+<p>La note s'affiche dans le dock quand on revient dans la session, dans le rail, dans le sélecteur go-to et dans la vue des agents. Elle est enregistrée avec la session : elle survit au détachement, au redémarrage du démon et à la restauration. <kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>I</kbd> l'édite sans quitter le clavier. Lancée depuis un panneau, <code>tuios note set</code> vise la session de ce panneau, ce qui permet à un agent d'écrire lui-même sa note avant de s'arrêter, si on le lui demande dans son prompt.</p>
+<p>La note est le complément de tous les gestes qui suivent : avant de détacher une session, d'arrêter un agent ou de tuer une session qu'on reconstruira, on écrit en une ligne où l'on en était. C'est la différence entre retrouver une session et la redécouvrir.</p>
+
+<h4>2.3 Classer les sessions : espaces et ordre</h4>
+<p>Le rail liste les sessions dans un ordre qu'on peut fixer, et sous des titres qu'on peut choisir. Un <b>espace</b> (<i>space</i>) est un groupe nommé de sessions voisines, que <code>tuios ls</code> et le rail affichent ensemble sous le nom de l'espace. Il existe tant qu'au moins une session lui appartient :</p>
+<pre class="code">tuios set-session-space paiements            # la session courante
+tuios set-session-space -s api paiements     # une autre session
+tuios set-session-space -s api               # la retirer de tout espace
+tuios new docs --space paiements --detach --cwd ~/dev/docs</pre>
+<p>Un nom d'espace suit les règles des noms de session et fait au plus 64 octets. Le sélecteur go-to filtre par espace : <code>#space:paiements</code> ne montre que ses sessions et leurs panneaux.</p>
+<p>L'ordre des sessions se règle dans le rail (<kbd>J</kbd> et <kbd>K</kbd>, ou <kbd>Shift</kbd> et les flèches, déplacent la session sous le curseur), ou en une commande :</p>
+<pre class="code">tuios set-session-order api docs tuios pr-drafts</pre>
+<p>Une bonne pratique consiste à garder en tête du rail, aux numéros 1 à 5, les sessions du jour, que <kbd>1</kbd> à <kbd>5</kbd> dans le rail atteignent directement (les actions <code>switch_session_1</code> à <code>9</code> n'ont pas de touche par défaut, mais on peut leur en donner une), et à classer le reste dans un espace « plus tard ». Les sessions au-delà de la neuvième restent accessibles par go-to et par le cycle des sessions (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> et <kbd>P</kbd>, ou <kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>)</kbd> et <kbd>(</kbd>).</p>
+
+<h4>2.4 Replier le rail</h4>
+<p>Trois replis réduisent ce que le rail montre, sans rien changer aux sessions :</p>
+<ul>
+<li><b>les groupes de dépôt</b> : les sessions de worktree d'un même dépôt sont rangées sous lui, et le groupe se replie : un clic sur sa marque de repli, <kbd>Enter</kbd> sur cette marque, ou le menu du clic droit (<code>Fold group</code>). Replié, il montre <code>+N</code> sessions et l'état d'agent le plus pressant du groupe. Le cycle des sessions et le curseur sautent alors les sessions cachées ; la session de la copie principale, qui sert de ligne au groupe, reste dans le cycle. Un repli ne change pas les numéros : le numéro d'une session cachée l'ouvre toujours ;</li>
+<li><b>les agents au repos</b> : la ligne <code>+N at rest</code> regroupe tous les agents rangés ou inactifs depuis plus d'une heure (section 2.1) ;</li>
+<li><b>le rail lui-même</b> : <kbd>&lt;</kbd> le réduit et <kbd>&gt;</kbd> l'élargit, et <kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>b</kbd> le montre ou le cache. Ce dernier choix vaut par défaut pour toutes les sessions du démon, et il est enregistré dans <code>appearance.sidebar.enabled</code> ; <code>per_session</code> dans <code>[appearance.sidebar]</code> rend à chaque session son propre réglage.</li>
+</ul>
+<p>Dans la vue des agents, <kbd>F</kbd> replie le groupe sous le curseur : un groupe replié ne montre que son titre, son compte et la marque d'état de chacun de ses agents, par exemple <code>Working 6 ◐ ◐ ◐ ◐ ◐ ◐</code>. Un agent qui change d'état quitte le groupe replié et apparaît dans son nouveau groupe, si bien que le repli ne cache jamais une demande. Les replis sont enregistrés et durent d'un client à l'autre ; <code>fold_working = true</code> dans <code>[agents]</code> replie Working par défaut.</p>
+
+<h4>2.5 Ce que coûte une session au repos</h4>
+<p>Une session rangée mais vivante a encore deux coûts, faibles mais réels :</p>
+<ul>
+<li><b>l'interrogation</b> : le client relit l'état des panneaux <code>appearance.idle_fps</code> fois par seconde quand rien ne bouge (10 par défaut, de 1 à 60). Le baisser économise un peu d'énergie sur un portable, au prix d'une réaction un peu plus lente au travail en arrière-plan ;</li>
+<li><b>la veille</b> : par défaut, la machine s'endort selon ses propres réglages, même si un agent travaille. <code>tuios keep-awake agents</code> la tient éveillée tant qu'un agent de la machine travaille, et seulement dans ce cas ; <code>on</code> la tient éveillée tant que le démon tourne, <code>off</code> rend la main au système. Sous Linux, le démon utilise <code>systemd-inhibit</code> ; seul le sommeil est empêché, l'écran peut s'éteindre et se verrouiller.</li>
+</ul>
+<p>Le mode <code>agents</code> est le bon réglage pour qui laisse tourner une flotte la nuit : un portable fermé sur une session détachée continue de travailler tant que les agents travaillent, puis s'endort. C'est aussi un argument pour ranger proprement : un agent oublié dans l'état <code>working</code>, bloqué sur une boucle, empêcherait la machine de dormir.</p>
+
+<table class="chap-table">
+<tr><th>Geste</th><th>Rail</th><th>Mémoire</th><th>Retour</th></tr>
+<tr><td>ranger l'agent (<kbd>D</kbd>)</td><td>replié</td><td>inchangée</td><td>automatique</td></tr>
+<tr><td>espace « plus tard »</td><td>regroupé</td><td>inchangée</td><td>go-to, numéro</td></tr>
+<tr><td>replier un dépôt</td><td>une ligne</td><td>inchangée</td><td>clic, numéro</td></tr>
+<tr><td>détacher la session</td><td>inchangé</td><td>inchangée</td><td>attacher</td></tr>
+</table>
+<p>Aucun de ces gestes ne libère de mémoire. Pour cela, il faut arrêter quelque chose, et donc savoir le relancer : c'est l'objet de la partie III.</p>

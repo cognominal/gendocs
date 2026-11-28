@@ -1,0 +1,137 @@
+<h3 class="part" id="mx-3">III. Décomposer une matrice</h3>
+
+<p>Une matrice quelconque est un tableau de nombres sans structure apparente. Les <b>décompositions</b> la réécrivent comme un produit de matrices simples (diagonales, orthogonales, triangulaires), ce qui révèle ce qu'elle fait vraiment. Deux d'entre elles sont omniprésentes en apprentissage automatique : la diagonalisation des matrices symétriques et la décomposition en valeurs singulières.</p>
+
+<h4>3.1 Diagonaliser : changer de point de vue</h4>
+<p>Une matrice <b>diagonale</b> D = diag(λ<sub>1</sub>, …, λ<sub>n</sub>) est la plus simple possible : elle multiplie chaque coordonnée par son propre facteur, sans les mélanger. Ses puissances se calculent coefficient par coefficient, D<sup>k</sup> = diag(λ<sub>1</sub><sup>k</sup>, …, λ<sub>n</sub><sup>k</sup>), et elle commute avec toute autre matrice diagonale.</p>
+<p>Diagonaliser une matrice A, c'est trouver une base dans laquelle elle devient diagonale. Si A possède n vecteurs propres indépendants, rangés en colonnes dans une matrice P, alors</p>
+<p class="formula">A = P D P<sup>−1</sup></p>
+<p>Ce produit se lit de droite à gauche comme une recette en trois temps : P<sup>−1</sup> exprime le vecteur dans la base des vecteurs propres, D étire chaque coordonnée par sa valeur propre, P revient à la base d'origine. On en tire immédiatement A<sup>k</sup> = P D<sup>k</sup> P<sup>−1</sup> : appliquer cent fois A ne coûte pas plus cher que l'appliquer une fois. C'est ainsi qu'on obtient les nombres de Fibonacci par une puissance de matrice (section 1.8).</p>
+<p>Toutes les matrices ne sont pas diagonalisables, on l'a vu avec le cisaillement. Et même quand elles le sont, P peut être très mal conditionnée (ses colonnes presque parallèles), ce qui rend le calcul numérique instable. Les matrices symétriques échappent à ces deux défauts.</p>
+
+<h4>3.2 Le théorème spectral</h4>
+<p>Une matrice est <b>symétrique</b> si Aᵀ = A, c'est-à-dire si son coefficient (i, j) est égal à son coefficient (j, i). Le <b>théorème spectral</b> affirme qu'une matrice symétrique réelle est toujours diagonalisable, que ses valeurs propres sont réelles, et qu'on peut choisir ses vecteurs propres orthogonaux entre eux. Autrement dit :</p>
+<p class="formula">A = Q Λ Qᵀ &nbsp; avec Q orthogonale et Λ diagonale réelle</p>
+<p>Géométriquement, toute matrice symétrique est une dilatation selon des axes perpendiculaires : on tourne pour aligner ces axes sur les axes de coordonnées (Qᵀ), on étire (Λ), on tourne en sens inverse (Q). L'exemple S = [2 1 ; 1 2] de la section 1.7 étire d'un facteur 3 la diagonale (1, 1) et laisse intacte la diagonale (1, −1) : ces deux directions sont bien perpendiculaires.</p>
+<p>Les matrices symétriques sont partout en statistique et en apprentissage. La <b>matrice de covariance</b> d'un nuage de points, dont le coefficient (i, j) mesure comment les variables i et j varient ensemble, est symétrique. Ses vecteurs propres sont les directions principales du nuage et ses valeurs propres la variance le long de chacune : c'est l'<b>analyse en composantes principales</b> (ACP), introduite par Karl Pearson en 1901 et Harold Hotelling en 1933. La matrice des dérivées secondes d'une fonction de perte, la <b>hessienne</b>, est également symétrique. Ses valeurs propres décrivent la courbure du paysage autour d'un point : une grande valeur propre signale une vallée étroite, où un pas d'apprentissage trop grand fait osciller l'optimisation.</p>
+
+<h4>3.3 La décomposition en valeurs singulières</h4>
+<p>Le théorème spectral ne vaut que pour les matrices carrées symétriques. La <b>décomposition en valeurs singulières</b> (en anglais <i>singular value decomposition</i>, SVD) le généralise à <i>toutes</i> les matrices, même rectangulaires. Toute matrice A de taille m × n s'écrit</p>
+<p class="formula">A = U Σ Vᵀ</p>
+<p>où U (m × m) et V (n × n) sont orthogonales et Σ (m × n) est diagonale, avec des coefficients positifs rangés par ordre décroissant σ<sub>1</sub> ≥ σ<sub>2</sub> ≥ … ≥ 0, les <b>valeurs singulières</b>. La lecture géométrique est la même que pour le théorème spectral, à ceci près que les deux rotations sont différentes : toute transformation linéaire est une rotation (Vᵀ), suivie d'une dilatation selon les axes (Σ), suivie d'une autre rotation (U). En particulier, l'image du cercle unité est toujours une ellipse, dont les demi-axes ont pour longueurs les valeurs singulières.</p>
+<figure class="fig">
+<svg viewBox="0 0 640 170" width="100%" role="img" aria-label="La SVD envoie le cercle sur une ellipse en trois étapes">
+<g transform="translate(70 85)">
+<path class="mx-ax" d="M-55 0 H55 M0 -55 V55"/>
+<circle r="40" class="mx-sq"/>
+<path class="mx-i" d="M0 0 L28.3 -28.3" marker-end="url(#mx-ai)"/><path class="mx-j" d="M0 0 L-28.3 -28.3" marker-end="url(#mx-aj)"/>
+<text class="mx-s" x="0" y="72" text-anchor="middle">cercle unité</text>
+</g>
+<g transform="translate(230 85)">
+<path class="mx-ax" d="M-55 0 H55 M0 -55 V55"/>
+<circle r="40" class="mx-sq"/>
+<path class="mx-i" d="M0 0 L38 0" marker-end="url(#mx-ai)"/><path class="mx-j" d="M0 0 L0 -38" marker-end="url(#mx-aj)"/>
+<text class="mx-s" x="0" y="72" text-anchor="middle">Vᵀ : rotation</text>
+</g>
+<g transform="translate(400 85)">
+<path class="mx-ax" d="M-70 0 H70 M0 -55 V55"/>
+<ellipse rx="64" ry="20" class="mx-sq"/>
+<path class="mx-i" d="M0 0 L62 0" marker-end="url(#mx-ai)"/><path class="mx-j" d="M0 0 L0 -18" marker-end="url(#mx-aj)"/>
+<text class="mx-m" x="40" y="-6">σ₁</text><text class="mx-m" x="4" y="-24">σ₂</text>
+<text class="mx-s" x="0" y="72" text-anchor="middle">Σ : dilatation</text>
+</g>
+<g transform="translate(565 85)">
+<path class="mx-ax" d="M-60 0 H60 M0 -55 V55"/>
+<ellipse rx="64" ry="20" class="mx-sq" transform="rotate(-30)"/>
+<path class="mx-i" d="M0 0 L53.7 -31" marker-end="url(#mx-ai)"/><path class="mx-j" d="M0 0 L-9 -15.6" marker-end="url(#mx-aj)"/>
+<text class="mx-s" x="0" y="72" text-anchor="middle">U : rotation</text>
+</g>
+<path class="mx-e" d="M125 85 L170 85" marker-end="url(#mx-ar)"/>
+<path class="mx-e" d="M290 85 L325 85" marker-end="url(#mx-ar)"/>
+<path class="mx-e" d="M475 85 L500 85" marker-end="url(#mx-ar)"/>
+</svg>
+<figcaption>Figure 4. Lecture géométrique de A = UΣVᵀ. Les deux directions perpendiculaires en entrée (colonnes de V) sont tournées sur les axes, étirées par σ<sub>1</sub> et σ<sub>2</sub>, puis tournées sur les axes de l'ellipse (colonnes de U).</figcaption>
+</figure>
+<p>La SVD a été découverte indépendamment par Eugenio Beltrami (1873) et Camille Jordan (1874) ; l'algorithme numérique stable qui la rend utilisable est dû à Gene Golub et William Kahan (1965), puis Golub et Christian Reinsch (1970). Elle contient, sous une forme lisible, presque tout ce qu'on peut vouloir savoir d'une matrice :</p>
+<ul>
+<li>le <b>rang</b> est le nombre de valeurs singulières non nulles ;</li>
+<li>la <b>norme spectrale</b> ‖A‖<sub>2</sub> = σ<sub>1</sub> est le facteur d'allongement maximal d'un vecteur ;</li>
+<li>la <b>norme de Frobenius</b>, racine de la somme des carrés de tous les coefficients, vaut √(σ<sub>1</sub>² + … + σ<sub>r</sub>²) ;</li>
+<li>le <b>conditionnement</b> σ<sub>1</sub>/σ<sub>n</sub> mesure la sensibilité aux erreurs (section 3.5) ;</li>
+<li>les valeurs singulières d'une matrice symétrique positive sont ses valeurs propres.</li>
+</ul>
+<p>En développant le produit UΣVᵀ selon la quatrième lecture de la section 2.7, on obtient une somme de matrices de rang 1 :</p>
+<p class="formula">A = σ<sub>1</sub> u<sub>1</sub>v<sub>1</sub>ᵀ + σ<sub>2</sub> u<sub>2</sub>v<sub>2</sub>ᵀ + … + σ<sub>r</sub> u<sub>r</sub>v<sub>r</sub>ᵀ</p>
+<p>Chaque terme est une « couche » de la matrice, et les couches sont rangées par importance décroissante.</p>
+
+<h4>3.4 Rang faible : garder l'essentiel</h4>
+<p>Si l'on tronque cette somme après les r premiers termes, on obtient une matrice A<sub>r</sub> de rang r. Le <b>théorème d'Eckart–Young</b> (1936) affirme que c'est la meilleure approximation possible de A par une matrice de rang r, pour la norme spectrale comme pour la norme de Frobenius. L'erreur commise est exactement la taille des valeurs singulières abandonnées : √(σ<sub>r+1</sub>² + … + σ<sub>n</sub>²) en norme de Frobenius.</p>
+<p>Le gain de mémoire est considérable. Une matrice m × n contient mn nombres ; sa version de rang r, stockée sous la forme d'un produit de deux facteurs m × r et r × n, n'en contient que r(m + n). Pour une matrice 4 096 × 4 096 et r = 64, on passe de 16,8 millions à 524 288 nombres, 32 fois moins. Si les valeurs singulières décroissent vite, cette compression ne perd presque rien.</p>
+<p>L'expérience suivante fabrique une matrice 512 × 512 qui est « presque » de rang 64 (un produit de rang 64 auquel on ajoute un peu de bruit), puis mesure l'erreur relative de l'approximation tronquée :</p>
+<pre class="code">torch.manual_seed(0)
+A = torch.randn(512, 64) @ torch.randn(64, 512) + 0.1 * torch.randn(512, 512)
+U, S, Vh = torch.linalg.svd(A)
+print(S[[0, 31, 63, 64, 65, 511]].round(decimals=1))
+for r in [8, 32, 64, 128]:
+    Ar = U[:, :r] @ torch.diag(S[:r]) @ Vh[:r]
+    print(r, round(((A - Ar).norm() / A.norm()).item(), 4))</pre>
+<div class="mx-out">tensor([778.7000, 484.2000, 286.8000,   4.2000,   4.2000,   0.0000])
+8 0.8695
+32 0.541
+64 0.0109
+128 0.0083</div>
+<p>Les valeurs singulières chutent brutalement après la 64<sup>e</sup> : au-delà, il ne reste que le bruit. L'approximation de rang 64 a une erreur de l'ordre de 1 %, et doubler le rang n'apporte presque rien.</p>
+<p>Ce phénomène est le fondement de nombreuses techniques : la compression d'images, les systèmes de recommandation (le prix Netflix, gagné en 2009, reposait largement sur des factorisations de rang faible de la matrice utilisateurs × films), l'analyse sémantique latente des textes (1990), ancêtre des plongements de mots. Pour les grands modèles, deux idées en découlent directement : <b>LoRA</b>, qui affine un modèle en n'apprenant qu'une correction de rang faible (section 7.4), et l'attention latente <b>MLA</b> de DeepSeek (<a href="#p32">fiche 32</a>), qui compresse les clés et les valeurs dans un espace de petite dimension avant de les mettre en cache.</p>
+
+<p><b>Un exemple : l'analyse en composantes principales.</b> L'application la plus ancienne de la troncature est l'analyse en composantes principales (ACP), formulée par Karl Pearson (1901) puis Harold Hotelling (1933). On centre un nuage de points en retirant la moyenne, on calcule la SVD de la matrice des données, et les premiers vecteurs singuliers à droite donnent les directions de plus grande variance. Le nuage ci-dessous compte 500 points en dimension 3, construits pour s'étaler presque entièrement le long d'une droite :</p>
+<pre class="code">torch.manual_seed(0)
+n = 500
+t = torch.randn(n)
+X = torch.stack([3 * t, 2 * t + 0.3 * torch.randn(n), 0.5 * torch.randn(n)], 1)
+Xc = X - X.mean(0)
+U, s, Vh = torch.linalg.svd(Xc, full_matrices=False)
+print((s**2 / (s**2).sum()))
+print(Vh[0])
+Z = Xc @ Vh[:2].T
+err = (Xc - Z @ Vh[:2]).norm() / Xc.norm()
+print(Z.shape, round(err.item(), 4))</pre>
+<div class="mx-out">tensor([0.978, 0.017, 0.005])
+tensor([0.827, 0.562, 0.004])
+torch.Size([500, 2]) 0.0704</div>
+<p>La première composante explique 97,8 % de la variance, et sa direction (0,83 ; 0,56 ; 0) retrouve, normalisée, la direction (3, 2, 0) qui a servi à fabriquer les données. En ne gardant que deux coordonnées par point, on reconstruit le nuage avec une erreur relative de 7 %. Les mêmes calculs, appliqués aux activations d'un modèle de langage, montrent souvent qu'une poignée de directions portent l'essentiel de la variance : c'est l'un des points de départ des méthodes d'interprétation qui cherchent des « directions » associées à des concepts.</p>
+<h4>3.5 Conditionnement : quand les petites erreurs deviennent grandes</h4>
+<p>Les ordinateurs calculent avec un nombre fini de chiffres, et chaque opération introduit une petite erreur d'arrondi. Pour la plupart des matrices, ces erreurs restent petites. Pour certaines, elles sont amplifiées de façon spectaculaire. Le <b>conditionnement</b> κ(A) = σ<sub>max</sub>/σ<sub>min</sub> mesure cette amplification : en résolvant Ax = b, une erreur relative ε sur b peut produire une erreur relative κ·ε sur x.</p>
+<pre class="code">Mx = torch.tensor([[1., 1.], [1., 1.0001]])
+print(torch.linalg.cond(Mx))
+b = torch.tensor([2., 2.0001], dtype=torch.float64)
+print(torch.linalg.solve(Mx.double(), b))
+print(torch.linalg.solve(Mx.double(), torch.tensor([2., 2.0002], dtype=torch.float64)))
+print(torch.linalg.cond(R))</pre>
+<div class="mx-out">tensor(39949.3672)
+tensor([1.0002, 0.9998], dtype=torch.float64)
+tensor([3.3182e-04, 1.9997e+00], dtype=torch.float64)
+tensor(1.)</div>
+<p>Les deux lignes de Mx sont presque identiques : géométriquement, ses deux colonnes sont presque parallèles et le parallélogramme est presque plat. La solution exacte du premier système est (1, 1) ; on obtient déjà (1,0002, 0,9998), parce que 1,0001 n'est pas représentable exactement en float32 et que cette minuscule erreur d'arrondi est amplifiée. Changer ensuite la quatrième décimale du second membre change complètement la solution. Une rotation, au contraire, a un conditionnement de 1, le meilleur possible : elle ne déforme rien et n'amplifie aucune erreur.</p>
+<p>Le conditionnement explique pourquoi les réseaux profonds aiment les matrices proches de l'orthogonalité, pourquoi on ajoute un petit ε aux dénominateurs des normalisations, et pourquoi l'entraînement en basse précision (section 4.6) demande des précautions. Les matrices qui apparaissent dans un réseau ne sont jamais inversées explicitement, mais elles sont composées des dizaines de fois : une suite de couches dont chacune amplifie un peu les erreurs finit par les faire exploser.</p>
+<h4>3.6 Le spectre d'une matrice aléatoire</h4>
+<p>Au début de l'entraînement, les poids d'un réseau sont tirés au hasard (section 5.7). Les matrices aléatoires ont pourtant une structure étonnamment régulière, étudiée depuis Eugene Wigner (1955) pour les niveaux d'énergie des noyaux atomiques. Pour une matrice m × n dont les coefficients sont indépendants, de moyenne nulle et de variance 1/n, la <b>loi de Marchenko–Pastur</b> (1967) prédit que, en grande dimension, les valeurs singulières se répartissent entre √(m/n) − 1 et √(m/n) + 1 ; la <b>loi du cercle</b> prédit que les valeurs propres d'une matrice carrée de ce type remplissent uniformément le disque de rayon 1 dans le plan complexe.</p>
+<pre class="code">torch.manual_seed(0)
+n = 1024
+for c in [1, 4]:
+    W = torch.randn(n * c, n) / math.sqrt(n)     # forme (c·n, n), variance 1/n
+    s = torch.linalg.svdvals(W)
+    print(c, round(s.max().item(), 3), round(s.min().item(), 3), round((s.max() / s.min()).item(), 1))
+W = torch.randn(n, n) / math.sqrt(n)
+ev = torch.linalg.eigvals(W)
+print(round(ev.abs().max().item(), 3))</pre>
+<div class="mx-out">1 2.006 0.001 1649.2
+4 2.988 1.002 3.0
+1.021</div>
+<p>Une matrice carrée aléatoire a des valeurs singulières entre 0 et 2, donc un conditionnement élevé ; une matrice quatre fois plus haute que large les a entre 1 et 3, ce que prédit √4 ± 1. Le rayon spectral, plus grande valeur propre en module, est proche de 1 : c'est précisément pour cela qu'on choisit la variance 1/n, qui place la matrice au bord de l'explosion et de l'extinction. Après l'entraînement, le spectre des matrices de poids s'écarte de cette loi : quelques grandes valeurs singulières émergent du « bruit » de Marchenko–Pastur, et portent l'information apprise. Charles Martin et Michael Mahoney (2019-2021) ont proposé de juger la qualité d'un modèle entraîné à la seule forme de ces spectres, sans aucune donnée de test.</p>
+<div class="box"><div class="box-t">Ce qu'il faut retenir de la partie III</div>
+<ul>
+<li>Une matrice symétrique est une dilatation selon des axes perpendiculaires (théorème spectral).</li>
+<li>Toute matrice est rotation, dilatation, rotation : A = UΣVᵀ. Les valeurs singulières donnent rang, norme et conditionnement.</li>
+<li>Tronquer la SVD donne la meilleure approximation de rang faible (Eckart–Young) ; c'est l'idée de LoRA et de MLA.</li>
+<li>Un conditionnement élevé amplifie les erreurs d'arrondi ; les rotations ont le conditionnement idéal, 1.</li>
+</ul></div>

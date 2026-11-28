@@ -1,0 +1,48 @@
+<h3 class="part" id="pocock-2">II. /grill-with-docs : se faire interroger, et en garder la trace</h3>
+
+<p>« Use them <i>every</i> time you want to make a change » : le README recommande le grilling avant chaque changement, et le présente comme ses skills les plus populaires. <code>/grill-with-docs</code> en est la version pour un dépôt. Elle charge deux skills : <code>grilling</code>, qui conduit l'interview, et <code>domain-modeling</code>, qui en tire un glossaire et des décisions écrites. La première partie produit une compréhension partagée ; la seconde la rend durable.</p>
+
+<h4>2.1 L'interview en arbre</h4>
+<p>Le skill <code>grilling</code> demande à l'agent d'interroger la personne « sans relâche » jusqu'à une compréhension partagée. Il représente le sujet comme un <b>arbre de conception</b> : chaque décision ouvre les décisions qui en dépendent. L'interview procède par <b>rondes</b>. La <b>frontière</b> est l'ensemble des décisions dont les prérequis sont déjà tranchés, c'est-à-dire les questions qu'on peut poser maintenant sans deviner des réponses qu'on n'a pas encore entendues. Chaque ronde pose toute la frontière à la fois, questions numérotées, chacune avec la réponse que l'agent recommande :</p>
+<pre class="code">❓ Q1 - Portée de l'index : l'index couvre-t-il seulement les
+   chapitres, ou aussi les pages annexes (errata, colophon) ?
+
+➡️ Seulement les chapitres : les annexes n'ont pas de termes.
+
+---
+
+❓ Q2 - Ordre du menu : ...</pre>
+<p>Chaque question est formulée pour qu'un « oui » accepte la recommandation, ce qui permet de répondre à une ronde en quelques mots (« 1 oui, 2 non : par fréquence, 3 oui »). Les réponses déplacent la frontière : une décision tranchée débloque celles qui en dépendaient. Une question dont la réponse dépend d'une autre question de la même ronde attend la ronde suivante.</p>
+<p>Le skill sépare deux choses. Les <b>faits</b> sont l'affaire de l'agent, jamais de la personne : quand une question exige un fait du dépôt ou de l'environnement, l'agent lance un sous-agent avec un contexte neuf pour le trouver, et pose en attendant le reste de la frontière. Les <b>décisions</b> sont l'affaire de la personne : l'agent les lui soumet et attend. La séance finit quand la frontière est vide, chaque branche visitée, rien supposé en silence. L'agent ne passe pas à l'action avant que la personne confirme qu'on est d'accord.</p>
+
+<h4>2.2 Le glossaire du projet</h4>
+<p>Le skill <code>domain-modeling</code> reprend l'idée centrale du domain-driven design : développeurs et experts du domaine doivent parler la même langue, et le code doit la parler aussi. Pendant l'interview, l'agent applique quatre gestes :</p>
+<ul>
+<li><b>confronter au glossaire</b> : « ton glossaire définit l'annulation comme X, mais tu sembles vouloir dire Y ; lequel ? » ;</li>
+<li><b>préciser le flou</b> : « tu dis compte : le Client ou l'Utilisateur ? Ce n'est pas la même chose » ;</li>
+<li><b>éprouver par des scénarios</b> : inventer des cas limites qui obligent à fixer la frontière entre deux concepts ;</li>
+<li><b>vérifier dans le code</b> : « ton code annule des commandes entières, mais tu viens de dire qu'une annulation partielle est possible ; qu'est-ce qui est juste ? ».</li>
+</ul>
+<p>Dès qu'un terme est tranché, l'agent l'écrit dans <code>GLOSSARY.md</code>, sur le champ et non en fin de séance. Le format est strict : un titre de contexte, une ou deux phrases sur ce qu'il est, puis une section <code>## Language</code> où chaque terme a une définition d'une ou deux phrases et une ligne <code>_Avoid_</code> qui liste les synonymes écartés. Les règles : être tranchant (choisir un mot et bannir les autres), dire ce qu'est la chose et non ce qu'elle fait, n'inscrire que les concepts propres au projet (pas les délais d'attente ni les types d'erreur), et ne rien y mettre de l'implémentation. Le glossaire n'est ni une spécification ni un brouillon.</p>
+<p>Le dépôt <code>russian-reader</code> de l'auteur en donne un exemple. Son glossaire compte 31 termes en 190 lignes. En voici un, tel quel :</p>
+<pre class="code">**Foreign language**:
+The language being learned: the article's own text, held in the
+left column. [...]
+_Avoid_: target language, L2, learned language</pre>
+<p>La ligne <code>_Avoid_</code> fait le travail. « Target language » est banni parce qu'il est ambigu : la langue cible est-elle celle qu'on apprend, ou celle vers laquelle on traduit ? Une fois le mot écarté, l'agent ne l'emploie plus, ni dans ses réponses, ni dans les noms de variables, ni dans les titres de tickets. C'est le gain que Matt Pocock juge « peut-être la technique la plus intéressante du dépôt » : des noms cohérents, un code plus facile à parcourir, et moins de jetons dépensés à raisonner, puisque le langage est plus concis.</p>
+
+<h4>2.3 Les décisions écrites</h4>
+<p>Le second produit de la séance est l'<a href="#g-adr">ADR</a> (<i>architecture decision record</i>), dans <code>docs/adr/0001-titre.md</code>. Le skill n'en propose un que si trois conditions sont réunies :</p>
+<ol>
+<li>la décision est <b>difficile à défaire</b> ;</li>
+<li>elle serait <b>surprenante sans contexte</b> : un lecteur futur se demanderait pourquoi ;</li>
+<li>elle résulte d'un <b>vrai compromis</b> entre des alternatives réelles.</li>
+</ol>
+<p>Si une condition manque, pas d'ADR : une décision facile à défaire se défera, une décision évidente n'intrigue personne. Le modèle est minimal, un titre et une à trois phrases (contexte, décision, raison). Les sections « Status », « Considered Options » et « Consequences » ne s'ajoutent que si elles apportent quelque chose. L'ADR 0001 de <code>russian-reader</code>, « The grammar glossary is an article », suit ce modèle avec une section d'options écartées : 602 articles, un par terme, avaient été envisagés puis rejetés, parce que les 1 011 renvois internes du glossaire seraient devenus des navigations entre articles. Sans l'ADR, un agent proposerait de nouveau ce découpage dans six mois.</p>
+<p>Le fichier <code>docs/agents/domain.md</code> boucle la boucle : tout skill qui explore le dépôt lit d'abord le glossaire et les ADR qui touchent la zone, emploie les termes du glossaire, et signale explicitement toute proposition qui contredit un ADR au lieu de passer outre.</p>
+
+<h4>2.4 grill-me ou grill-with-docs</h4>
+<p><code>/grill-me</code> lance la même interview, mais sans <code>domain-modeling</code> : rien n'est écrit. Il sert hors d'un dépôt, pour affûter un plan, un texte ou une décision personnelle. Dans un dépôt, <code>/ask-matt</code> tranche : <code>/grill-with-docs</code> est « strictement meilleur », puisqu'il fait la même chose et laisse une trace. Le skill <code>/wait-what</code> sert de remède après coup, quand une réponse de l'agent n'a pas été comprise : il la reformule en langage simple avec le vocabulaire du glossaire. Le grilling en est la prévention, puisqu'un langage convenu tôt évite que le jargon n'arrive.</p>
+
+<h4>2.5 Une séance type</h4>
+<p>Une séance commence par l'idée, en une phrase ou en un paragraphe : <code>/grill-with-docs je veux un menu de recherche dans l'index du livre</code>. L'agent lit le glossaire et les ADR, explore le code, puis pose sa première ronde, souvent quatre à huit questions. Il en faut en général trois à six pour vider la frontière ; chaque ronde laisse derrière elle quelques termes dans <code>GLOSSARY.md</code>, rarement un ADR. Quand l'agent annonce une frontière vide, on relit le glossaire modifié (<code>git diff GLOSSARY.md</code>) : c'est le meilleur résumé de ce qu'on a décidé. Puis, si l'on reste dans le même contexte, <code>/to-spec</code> ou <code>/implement</code>, selon la taille du travail.</p>

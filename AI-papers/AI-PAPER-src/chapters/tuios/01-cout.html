@@ -1,0 +1,79 @@
+<p class="chap-lead">Un multiplexeur qui fait tourner des agents finit par ressembler à un bureau après une semaine chargée : une dizaine de sessions, quarante panneaux, des agents qui ont fini depuis la veille et d'autres qui attendent une réponse qu'on a oubliée. La mémoire se remplit, le rail devient illisible, et l'on hésite à fermer quoi que ce soit, de peur de perdre un contexte qui a coûté une heure de conversation. Ce dossier traite de deux questions pratiques posées par l'usage quotidien de <a href="#g-tuios">tuios</a>. La première : comment ranger les sessions dont on n'a pas besoin maintenant, pour qu'elles ne pèsent ni sur la mémoire ni sur le rail, tout en pouvant les relancer d'une commande. La seconde : comment mener plusieurs agents avec les outils récents de tuios, la vue des agents, le <a href="#g-tableau-de-taches">tableau des tâches</a> (le <i>board</i>) et sa distribution automatique, les éventails et la messagerie. La création de fenêtres, les espaces de travail et le pavage sont supposés connus. La présentation générale de tuios se trouve dans le dossier sur les harnais (<a href="#harnais-7.5">section 7.5</a>).</p>
+
+<div class="box"><div class="box-t">Comment lire ce dossier</div>
+La partie I mesure ce que coûte une session et dit ce qui survit à quoi. Les parties II et III répondent à la première question : ranger sans rien fermer, puis fermer pour de bon et savoir tout reconstruire. Les parties IV à VI répondent à la seconde : les états d'agent et la vue des agents, le tableau des tâches et sa distribution, puis les flottes d'agents et leur coordination. La partie VII rassemble des recettes et une synthèse. Les commandes ont été vérifiées sur tuios 0.13.2 (novembre 2026) ; les mesures de mémoire viennent d'une machine de 16 Go sous Linux. tuios évolue vite, et <code>tuios <i>commande</i> --help</code> reste la référence.</div>
+
+<h3 class="part first" id="tuios-1">I. Ce que coûte une session</h3>
+
+<h4>1.1 Démon, sessions, panneaux, processus</h4>
+<p>tuios sépare l'affichage du travail. Un <b>démon</b> (<code>tuios daemon</code>) garde les sessions en vie ; chaque terminal qui affiche tuios est un <b>client</b> attaché au démon par une socket. Une <b>session</b> regroupe des espaces de travail et leurs fenêtres ; chaque fenêtre contient un pseudo-terminal où tourne un shell, et dans ce shell les programmes qu'on y lance : un éditeur, un outil git, un serveur de développement, un agent. Détacher un client (<kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>d</kbd>) ne change rien pour la session : tout continue de tourner, et <code>tuios ls</code> la marque <code>detached</code>.</p>
+<p>Cette architecture a une conséquence simple, qu'il faut avoir en tête pour tout le reste du dossier : <b>une session détachée coûte exactement autant de mémoire qu'une session affichée</b>. Ce qui la rend chère, ce n'est pas tuios, ce sont les programmes qui tournent dans ses panneaux. Ce qui la rend encombrante, c'est qu'elle reste dans le rail, dans <code>tuios ls</code>, dans la vue des agents et dans le cycle des sessions suivante et précédente.</p>
+
+<h4>1.2 Une mesure</h4>
+<p>Pour savoir où va la mémoire, il suffit d'additionner la mémoire résidente (RSS) de l'arbre de processus de chaque panneau. <code>tuios list-windows --json -s SESSION</code> donne le <code>pid</code> du shell de chaque fenêtre, et <code>ps -eo pid,ppid,rss,comm</code> le reste. Voici le résultat sur la machine de l'auteur, un soir ordinaire : onze sessions, quarante-deux panneaux, 15,5 Go de mémoire vive dont 8,9 Go utilisés.</p>
+<table class="chap-table">
+<tr><th>Session</th><th>Panneaux</th><th>Mémoire</th><th>Ce qui y tourne</th></tr>
+<tr><td>session-2</td><td>10</td><td>927 Mo</td><td>6 Claude Code, 4 nvim, lazygit</td></tr>
+<tr><td>rak-irak-tem</td><td>1</td><td>883 Mo</td><td>Claude Code, une compilation (make)</td></tr>
+<tr><td>session-6</td><td>1</td><td>404 Mo</td><td>Claude Code, un script Python</td></tr>
+<tr><td>tuios</td><td>9</td><td>328 Mo</td><td>Claude Code, shells</td></tr>
+<tr><td>pr-drafts</td><td>5</td><td>323 Mo</td><td>3 Claude Code, au repos</td></tr>
+<tr><td>session-3</td><td>6</td><td>260 Mo</td><td>Claude Code, 2 nvim, lazygit</td></tr>
+<tr><td>session-4</td><td>4</td><td>172 Mo</td><td>Claude Code, 2 lazygit</td></tr>
+<tr><td>4 autres</td><td>7</td><td>4 Mo</td><td>des shells seuls</td></tr>
+</table>
+<p>Trois chiffres résument la situation :</p>
+<ul>
+<li><b>un shell zsh au repos pèse moins de 1 Mo</b> (0,9 Mo en moyenne sur 51 shells). Quatre sessions entières, avec sept panneaux, tiennent dans 4 Mo ;</li>
+<li><b>un agent Claude Code pèse entre 93 et 382 Mo</b>, 173 Mo en moyenne sur quinze instances, soit 2,6 Go à eux seuls. C'est le processus Node.js du harnais qui coûte, pas le modèle, qui tourne chez le fournisseur ; la mémoire croît avec la longueur de la conversation et le nombre de sous-processus (serveurs MCP, outils) ;</li>
+<li><b>une compilation ou une suite de tests peut dépasser tout le reste</b> : le panneau le plus lourd de la soirée n'était pas un agent, mais la compilation qu'un agent avait lancée.</li>
+</ul>
+<p>Le démon tuios lui-même pèse environ 180 Mo, et chaque client attaché une soixantaine. Les historiques de défilement vivent dans le démon ; ils sont bornés par panneau et ne pèsent que quelques mégaoctets.</p>
+<p>La leçon est nette : <b>pour libérer la mémoire, il faut arrêter les agents et les compilations, pas les sessions</b>. Une session réduite à ses shells ne coûte presque rien, et elle garde sa disposition, ses répertoires et ses notes. À l'inverse, détacher une session où tournent six agents ne libère rien. La partie III en tire une méthode : on arrête le programme coûteux, on garde la coquille vide, et l'on sait relancer le programme dans la même conversation.</p>
+
+<figure class="fig">
+<svg viewBox="0 0 640 170" width="100%" role="img" aria-label="Répartition de la mémoire">
+<text class="hn-t" x="10" y="18">Mémoire résidente des 42 panneaux (3,3 Go)</text>
+<rect class="hn-or" x="10" y="30" width="490" height="34" rx="3"/>
+<text class="hn-s" x="18" y="51">15 agents Claude Code : 2,6 Go</text>
+<rect class="hn-rd" x="500" y="30" width="80" height="34" rx="3"/>
+<text class="hn-xs" x="505" y="51">compilations</text>
+<rect class="hn-bl" x="580" y="30" width="40" height="34" rx="3"/>
+<text class="hn-xs" x="582" y="51">nvim…</text>
+<rect class="hn-gr" x="620" y="30" width="2" height="34"/>
+<text class="hn-xs" x="560" y="80">51 shells : 46 Mo (le trait vert)</text>
+<text class="hn-t" x="10" y="110">Ce que libère chaque geste</text>
+<text class="hn-c" x="10" y="128">détacher la session ........ 0 Mo</text>
+<text class="hn-c" x="10" y="143">ranger un agent (settle) ... 0 Mo, mais le rail s'allège</text>
+<text class="hn-c" x="10" y="158">quitter l'agent, garder le shell ... ~170 Mo par agent</text>
+</svg>
+<figcaption>Figure 1. Où va la mémoire. Les shells sont presque gratuits ; les agents et les compilations font l'essentiel du coût. Détacher ne libère rien ; arrêter l'agent libère tout ce qu'il occupait.</figcaption>
+</figure>
+
+<h4>1.3 Ce qui encombre le rail</h4>
+<p>Le rail (la barre latérale, <kbd>s</kbd> en mode fenêtre ou <kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>e</kbd> pour lui donner le clavier) a trois sections : les sessions, les terminaux de la session courante, et les agents. Chacune grossit différemment :</p>
+<ul>
+<li><b>la section des sessions</b> liste toutes les sessions de la machine, numérotées. Ce sont ces numéros que prennent <kbd>1</kbd> à <kbd>9</kbd> dans le rail et les actions <code>switch_session_1</code> à <code>switch_session_9</code> ; au-delà de neuf, il faut naviguer ou chercher. Les sessions d'un même dépôt créées par <code>tuios worktree</code> ou <code>tuios fan</code> sont regroupées sous le dépôt, et un groupe peut être replié ;</li>
+<li><b>la section des agents</b> liste les agents de la session ou de toutes les sessions (<kbd>f</kbd> bascule le filtre), triés par besoin, priorité ou ancienneté (<kbd>o</kbd>). Les agents rangés se replient sur une seule ligne, <code>+N at rest</code> ;</li>
+<li><b>la section des terminaux</b> ne concerne que la session courante ; elle se gère comme les fenêtres elles-mêmes.</li>
+</ul>
+<p>Encombrer le rail a un coût réel, différent de celui de la mémoire : chaque ligne inutile est une ligne qu'on lit pour rien quand on cherche l'agent qui attend. Les deux problèmes se traitent donc avec des outils différents. Pour le rail, on range (partie II). Pour la mémoire, on arrête (partie III).</p>
+
+<h4>1.4 Ce qui survit à quoi</h4>
+<p>Avant de fermer quoi que ce soit, il faut savoir ce qui reviendra. Le démon enregistre l'état de chaque session dans un fichier JSON de son dossier d'état (<code>$XDG_STATE_HOME/tuios/sessions/</code>) : la structure des espaces et des fenêtres, le répertoire de chaque fenêtre, son nom, l'espace (<i>space</i>) et le rang de la session, et ses notes. L'enregistrement a lieu environ deux secondes après chaque changement, toutes les trente secondes, et à l'arrêt propre du démon (<code>daemon.save_seconds</code> règle la période). L'historique de chaque panneau est enregistré à part, sous <code>sessions/scrollback/<i>session</i>/</code>, dans la limite de 1 000 lignes et 2 Mio par panneau et de 16 Mio par session (<code>daemon.persist_scrollback</code> le désactive).</p>
+<table class="chap-table">
+<tr><th>Événement</th><th>Programmes</th><th>Disposition</th><th>Conversations d'agent</th></tr>
+<tr><td>le client quitte</td><td>continuent</td><td>intacte</td><td>continuent</td></tr>
+<tr><td><code>tuios daemon upgrade</code></td><td>continuent</td><td>intacte</td><td>continuent</td></tr>
+<tr><td>redémarrage du démon</td><td>s'arrêtent</td><td>restaurée</td><td>reprenables</td></tr>
+<tr><td>plantage du démon</td><td>s'arrêtent</td><td>dernier état enregistré</td><td>reprenables</td></tr>
+<tr><td>redémarrage de la machine</td><td>s'arrêtent</td><td>restaurée</td><td>reprenables</td></tr>
+<tr><td><code>tuios kill-session</code></td><td>s'arrêtent</td><td>effacée</td><td>sur disque seulement</td></tr>
+</table>
+<p>Trois remarques sur ce tableau :</p>
+<ul>
+<li>la <b>mise à jour à chaud</b> (<code>tuios daemon upgrade</code>) remplace le binaire du démon sans arrêter aucun programme : c'est le seul cas où l'on change de version sans rien perdre ;</li>
+<li>après une <b>restauration</b>, chaque fenêtre reçoit un shell neuf dans son répertoire enregistré, avec la variable <code>TUIOS_RESTORED=1</code>, et l'historique enregistré est remis au-dessus du nouveau prompt. <code>tuios ls</code> marque ces sessions <code>restored</code> : « la disposition est revenue de l'état enregistré, et les shells sont neufs ». Les programmes, eux, ne reviennent pas ; un agent se reprend par sa conversation (section 3.2) ;</li>
+<li><b><code>kill-session</code> est définitif pour tuios</b> : il efface l'état enregistré de la session et ses fichiers d'historique, et <code>tuios resurrect</code> ne la connaît plus. Le raccourci <kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>q</kbd> fait de même pour la session courante. En revanche, la conversation d'un agent est conservée par son harnais (Claude Code la garde dans <code>~/.claude/projects/</code>), indépendamment de tuios : on peut toujours la rouvrir avec <code>claude --resume</code>, à condition de retrouver son identifiant.</li>
+</ul>
+<p>Le dernier point fixe la règle de la suite : on ne tue une session que si l'on sait la reconstruire, c'est-à-dire si sa disposition est décrite ailleurs (une tape de projet, une disposition enregistrée, un worktree) et si l'on sait retrouver ses conversations.</p>

@@ -1,0 +1,91 @@
+<p class="chap-lead">Un agent de code échoue rarement parce qu'il ne sait pas programmer. Il échoue parce qu'il n'a pas compris ce qu'on voulait, parce qu'il parle avec vingt mots là où le projet en a un, ou parce que le travail était trop gros pour tenir dans une seule conversation. Matt Pocock, formateur TypeScript connu pour Total TypeScript et AI Hero, publie depuis 2025 un ensemble de <a href="#g-skill">skills</a> qui répondent à ces échecs par des pratiques d'ingénierie classiques : l'interview avant le code, le langage partagé du domain-driven design, les décisions consignées, les petites étapes vérifiées. Ce dossier présente cet ensemble, puis s'arrête sur deux skills : <code>/grill-with-docs</code>, qui interroge la personne jusqu'à une compréhension partagée et en garde la trace dans le dépôt, et <code>/wayfinder</code>, qui découpe un chantier trop gros pour une session en une carte de décisions. Il montre enfin comment les faire tourner dans <a href="#g-tuios">tuios</a>, dont l'usage courant est décrit dans le dossier précédent.</p>
+
+<div class="box"><div class="box-t">Comment lire ce dossier</div>
+La partie I présente l'ensemble des skills, leur installation et le flux de travail qui les relie. La partie II décrit <code>/grill-with-docs</code> et la partie III <code>/wayfinder</code>, tels que leurs fichiers <code>SKILL.md</code> les définissent. La partie IV les place dans tuios : ce que la vue des agents montre d'une interview, comment répartir une carte sur plusieurs panneaux, et ce que le tableau des tâches peut ou ne peut pas porter. La partie V conclut. Les citations viennent du dépôt <code>mattpocock/skills</code> à la date du 12 novembre 2026 ; les exemples viennent de dépôts réels de l'auteur de ce document.</div>
+
+<h3 class="part first" id="pocock-1">I. Des skills pour de vrais ingénieurs</h3>
+
+<h4>1.1 Petits, composables, à soi</h4>
+<p>Le dépôt s'intitule « Skills For Real Engineers ». Son parti pris tient en une phrase de son README : des méthodes comme GSD, BMAD ou Spec-Kit prennent en charge tout le processus, et en le faisant elles retirent le contrôle à l'ingénieur et rendent leurs défauts difficiles à corriger. Les skills de Matt Pocock sont au contraire <b>petits</b> (le plus court tient en une ligne, le plus long en une douzaine de kilo-octets), <b>composables</b> (ils s'appellent les uns les autres) et faits pour être modifiés. Ils fonctionnent avec Claude Code, Codex, Copilot, Gemini CLI et tout harnais qui lit le format ouvert des skills.</p>
+<p>Le README les justifie par quatre échecs, chacun rattaché à un livre :</p>
+<ul>
+<li><b>l'agent n'a pas fait ce qu'on voulait</b>. « Personne ne sait exactement ce qu'il veut » (Thomas et Hunt, <i>The Pragmatic Programmer</i>). Le remède est une séance de <a href="#g-grilling">grilling</a> : se faire interroger avant de commencer ;</li>
+<li><b>l'agent est bien trop verbeux</b>. Il découvre le jargon du projet en chemin et l'entoure de paraphrases. Le remède est le <a href="#g-langage-omnipresent">langage omniprésent</a> d'Eric Evans, écrit dans un glossaire du dépôt : « la cascade de matérialisation » au lieu d'« un problème quand une leçon d'une section d'un cours devient réelle, c'est-à-dire reçoit une place dans le système de fichiers » ;</li>
+<li><b>le code ne marche pas</b>. Le remède est la boucle de rétroaction : types, tests écrits avant le code (<code>/tdd</code>), une démarche de diagnostic (<code>/diagnosing-bugs</code>) ;</li>
+<li><b>on a construit une boule de boue</b>. Les agents accélèrent l'entropie du code. Le remède est de soigner la conception chaque jour, avec les modules profonds de John Ousterhout (<code>/codebase-design</code>, <code>/improve-codebase-architecture</code>).</li>
+</ul>
+
+<h4>1.2 Deux sortes de skills</h4>
+<p>Le dépôt range ses skills selon une seule question : qui peut les lancer ? Un skill <b>invoqué par l'utilisateur</b> porte <code>disable-model-invocation: true</code> dans son en-tête : l'agent ne le charge jamais de lui-même, il faut taper <code>/grill-with-docs</code> ou <code>/wayfinder</code>. Ces skills-là <b>orchestrent</b>. Un skill <b>invoqué par le modèle</b> peut être tapé, mais l'agent peut aussi le charger quand la tâche s'y prête ; ces skills-là portent la <b>discipline</b> réutilisable. Une règle les relie : un skill d'utilisateur peut appeler des skills de modèle, jamais un autre skill d'utilisateur.</p>
+<p>Le cas de <code>/grill-with-docs</code> montre ce découpage à l'extrême. Son fichier entier tient en une ligne : « Call the Skill tool twice, for "grilling" and "domain-modeling". » Toute la méthode est dans les deux skills de modèle qu'il appelle ; lui ne fait que les réunir sous un nom qu'on peut taper.</p>
+<table class="chap-table">
+<tr><th>Skill</th><th>Lancé par</th><th>Rôle</th></tr>
+<tr><td>grill-with-docs</td><td>personne</td><td>interview, glossaire, ADR</td></tr>
+<tr><td>grill-me</td><td>personne</td><td>interview sans trace</td></tr>
+<tr><td>wayfinder</td><td>personne</td><td>carte de décisions</td></tr>
+<tr><td>to-spec, to-tickets</td><td>personne</td><td>spec, tickets</td></tr>
+<tr><td>implement(-spec)</td><td>personne</td><td>construire</td></tr>
+<tr><td>handoff</td><td>personne</td><td>passer la main</td></tr>
+<tr><td>grilling</td><td>les deux</td><td>l'interview</td></tr>
+<tr><td>domain-modeling</td><td>les deux</td><td>glossaire, ADR</td></tr>
+<tr><td>research</td><td>les deux</td><td>recherche en fond</td></tr>
+<tr><td>prototype, tdd</td><td>les deux</td><td>code jetable, tests</td></tr>
+</table>
+
+<h4>1.3 Le flux principal</h4>
+<p>Le skill <code>/ask-matt</code> sert d'aiguilleur : on lui décrit sa situation, il lit les <code>SKILL.md</code> concernés et propose un chemin. Il décrit un <b>flux principal</b>, de l'idée à la livraison, et des bretelles qui le rejoignent (figure 1) :</p>
+<ol>
+<li><code>/grill-with-docs</code> affûte l'idée par l'interview. C'est le point d'entrée dès qu'on travaille dans un dépôt ;</li>
+<li>si une question ne se tranche pas en conversation (un modèle d'état, une interface qu'il faut voir), on fait un détour par <code>/prototype</code>, en passant la main avec <code>/handoff</code> à l'aller et au retour ;</li>
+<li>si le travail tient en une session, <code>/implement</code> sur place. Sinon <code>/to-spec</code> transforme la conversation en spécification, <code>/to-tickets</code> la découpe en tickets « balle traçante » avec leurs dépendances, puis <code>/implement</code> par ticket (en vidant le contexte entre deux) ou <code>/implement-spec</code> pour tout le graphe à la fois. Le code se construit avec <code>/tdd</code> et se conclut par <code>/code-review</code> ;</li>
+<li><code>/retro</code> regarde la session finie et propose d'améliorer l'environnement de l'agent, pas le code.</li>
+</ol>
+<p>Trois bretelles y mènent : <code>/triage</code> pour les tickets qu'on n'a pas écrits soi-même, <code>/diagnosing-bugs</code> pour un bogue rebelle, et <code>/wayfinder</code> pour un chantier « immense et brumeux », qui rejoint le flux à l'étape <code>/to-spec</code> une fois la brume levée.</p>
+
+<figure class="fig">
+<svg viewBox="0 0 640 210" width="100%" role="img" aria-label="Le flux principal des skills">
+<rect class="hn-hl" x="8" y="80" width="118" height="38" rx="4"/><text class="hn-t" x="18" y="103">grill-with-docs</text>
+<rect class="hn-n" x="150" y="80" width="82" height="38" rx="4"/><text class="hn-t" x="164" y="103">to-spec</text>
+<rect class="hn-n" x="256" y="80" width="90" height="38" rx="4"/><text class="hn-t" x="268" y="103">to-tickets</text>
+<rect class="hn-gr" x="370" y="80" width="150" height="38" rx="4"/><text class="hn-t" x="380" y="97">implement(-spec)</text><text class="hn-xs" x="380" y="111">tdd, code-review</text>
+<rect class="hn-gy" x="544" y="80" width="86" height="38" rx="4"/><text class="hn-t" x="566" y="103">retro</text>
+<path class="hn-e" d="M126,99 L148,99" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M232,99 L254,99" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M346,99 L368,99" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M520,99 L542,99" marker-end="url(#hn-ar)"/>
+<rect class="hn-or" x="8" y="10" width="118" height="34" rx="4"/><text class="hn-t" x="30" y="31">prototype</text>
+<path class="hn-ed" d="M50,80 L50,46" marker-end="url(#hn-ar)"/><path class="hn-ed" d="M86,46 L86,78" marker-end="url(#hn-ar)"/>
+<text class="hn-xs" x="134" y="31">handoff à l'aller et au retour</text>
+<rect class="hn-bl" x="150" y="160" width="100" height="34" rx="4"/><text class="hn-t" x="164" y="181">wayfinder</text>
+<path class="hn-ea" d="M200,160 L192,120" marker-end="url(#hn-ac)"/>
+<text class="hn-xs" x="258" y="176">chantier trop gros : carte de décisions,</text>
+<text class="hn-xs" x="258" y="188">puis to-spec</text>
+<rect class="hn-gy" x="430" y="160" width="90" height="34" rx="4"/><text class="hn-t" x="450" y="181">triage</text>
+<path class="hn-ea" d="M470,160 L460,120" marker-end="url(#hn-ac)"/>
+<text class="hn-xs" x="380" y="150">petit travail : implement tout de suite</text>
+</svg>
+<figcaption>Figure 1. Le flux principal selon <code>/ask-matt</code>. L'interview ouvre le chemin ; <code>/wayfinder</code> et <code>/triage</code> sont des bretelles qui rejoignent le flux plus loin.</figcaption>
+</figure>
+
+<p>Ce flux suppose une <b>hygiène du contexte</b>. Les étapes 1 à 3 restent dans une seule <a href="#g-fenetre-de-contexte">fenêtre de contexte</a>, sans compacter ni vider, pour que la spécification et les tickets s'appuient sur le raisonnement de l'interview et non sur un résumé. La limite est ce que Matt Pocock appelle la <i>smart zone</i> : environ 150 000 jetons, au-delà desquels le modèle raisonne moins bien. Chaque <code>/implement</code>, lui, repart d'un contexte vide, le ticket suffisant.</p>
+
+<h4>1.4 Les frontières de phase</h4>
+<p>Entre deux phases d'une session (l'interview, la construction, la vérification), il faut décider quoi faire du contexte. <code>/ask-matt</code> range les cinq options en un arbre qu'on parcourt dans l'ordre ; la première réponse positive l'emporte :</p>
+<ol>
+<li><b>continuer</b>, si la phase suivante a besoin de celle-ci comme source primaire, ou s'il reste de la place dans la smart zone. C'est gratuit et rien ne se perd ;</li>
+<li><b><code>/clear</code></b>, si tout ce contexte est jetable. L'ancienne session reste reprenable ;</li>
+<li><b><code>/handoff</code></b>, seulement pour changer de harnais, de dossier ou de personne, ou pour détacher une tâche annexe au milieu d'une phase. Le skill écrit un fichier Markdown portable dans le dossier temporaire du système ;</li>
+<li><b>un <a href="#g-sous-agent">sous-agent</a></b>, si la tâche peut se faire sans la personne : une relecture automatique, par exemple ;</li>
+<li><b><code>/compact</code></b> sinon, avec une consigne qui dit ce que la suite doit garder. C'est le choix par défaut, mais le dernier envisagé : chaque option sauf la première remplace une source primaire par un résumé, et un résumé peut aplatir une décision.</li>
+</ol>
+<p>Cet arbre éclaire la partie IV : dans tuios, une conversation fermée se reprend, et une carte wayfinder garde l'état du chantier hors de toute conversation. Les deux réduisent le prix de la deuxième option.</p>
+
+<h4>1.5 Installation et réglage d'un dépôt</h4>
+<p>Pour Claude Code, le plus simple est le greffon, qui se met à jour seul : <code>claude plugin install mattpocock-skills@claude-plugins-official</code>. L'autre voie copie des fichiers modifiables : <code>npx skills@latest add mattpocock/skills</code>, puis <code>npx skills@latest update</code> pour les mettre à jour. Il ne faut pas faire les deux, sous peine d'avoir chaque skill en double. Sur la machine de l'auteur, la seconde voie a été suivie : les skills sont dans <code>~/.agents/skills</code>, liés depuis <code>~/.claude/skills</code>, et une copie du dépôt est dans <code>~/git/mattpocock---skills</code>. Une telle copie vieillit : les fichiers installés datent du 6 octobre, et trois changements de <code>grilling</code> et de <code>wayfinder</code> sont arrivés depuis (questions formulées pour qu'un « oui » accepte la recommandation, sous-agents lancés avec un contexte neuf, tickets de carte sans étiquettes de triage). Un <code>diff -r</code> entre la copie et le dépôt le montre en une commande.</p>
+<p>Avant le premier flux dans un dépôt, on lance une fois <code>/setup-matt-pocock-skills</code>. Il explore le dépôt, propose ses réponses, et pose trois questions, une à la fois :</p>
+<ul>
+<li><b>le suivi des tickets</b> : GitHub (par <code>gh</code>), GitLab (par <code>glab</code>), des fichiers Markdown locaux sous <code>.scratch/</code>, ou un autre outil décrit en un paragraphe. Le choix est écrit dans <code>docs/agents/issue-tracker.md</code>, avec les commandes exactes de chaque opération ;</li>
+<li><b>les étiquettes de triage</b>, si <code>/triage</code> est installé (<code>needs-triage</code>, <code>ready-for-agent</code>…), écrites dans <code>docs/agents/triage-labels.md</code> ;</li>
+<li><b>la disposition des documents du domaine</b> : un seul <code>GLOSSARY.md</code> et un dossier <code>docs/adr/</code> à la racine, sauf monorepo. La règle de lecture va dans <code>docs/agents/domain.md</code>.</li>
+</ul>
+<p>Il ajoute enfin un bloc <code>## Agent skills</code> au <code>CLAUDE.md</code> (ou à l'<code>AGENTS.md</code>) du dépôt, qui pointe vers ces trois fichiers. C'est par lui que tout agent ouvert dans le dépôt apprend où vivent les tickets et le glossaire. Les dépôts <code>russian-reader</code> et <code>rak</code> de l'auteur ont choisi le suivi en Markdown local ; <code>lazyvim-book</code> y tient la carte wayfinder étudiée en partie III.</p>

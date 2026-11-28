@@ -1,0 +1,123 @@
+<h3 class="part" id="tuios-5">V. Le tableau des tâches</h3>
+
+<p>La vue des agents répond à la question « qui attend quoi ? ». Elle ne dit pas ce qu'il reste à faire. Pour cela, tuios a ajouté en 2026 un <a href="#g-tableau-de-taches">tableau des tâches</a> (<i>task board</i>) : une liste de <b>cartes</b>, chacune une unité de travail, rangées en colonnes par étape, à la manière d'un tableau kanban. Sa particularité est que les cartes sont branchées sur les agents : un agent peut prendre une carte, tuios sait quel panneau la tient, et la carte avance d'elle-même quand l'agent produit un plan, une vérification ou une pull request.</p>
+
+<h4>5.1 La carte</h4>
+<p>Une carte porte un titre, un <b>prompt</b> (ce que doit faire le panneau qui la prend, 16 Kio au plus), une étape, et le panneau qui la <b>tient</b>. Le démon garde les cartes avec la session : elles survivent au panneau qui les a créées et au redémarrage du démon, qui les rend toutes libres. Une carte est aussi libérée quand son panneau se ferme ou que son agent le quitte.</p>
+<pre class="code">tuios task add -p 'Lis api/retry.go et ajoute une option de gigue, avec un test.' \
+    rendre la gigue du backoff configurable
+tuios task ls --open
+tuios task get t1</pre>
+<p><code>task ls</code> imprime une ligne par carte : son identifiant (<code>t1</code>, <code>t2</code>…), son étape (suivie de <code>!</code> si elle est bloquée), le panneau qui la tient, son âge et son titre. Quelques options d'<code>add</code> précisent la carte :</p>
+<ul>
+<li><code>--project .</code> l'attache au dépôt du dossier courant, désigné par son URL d'origine. Une carte de projet apparaît sur le tableau de ce dépôt dans toutes les sessions et sur toutes les machines liées ;</li>
+<li><code>--harness claude-code</code> la réserve à un type d'agent ;</li>
+<li><code>--machine any</code> laisse tuios choisir la machine qui a le plus de place ;</li>
+<li><code>--ask-first</code> la garde pour la personne : aucune distribution automatique ne la donnera à un agent ;</li>
+<li><code>--stage</code> choisit l'étape de départ.</li>
+</ul>
+<p>Depuis n'importe où, <kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>+</kbd> ouvre la fiche d'une nouvelle carte ; une image collée dans le prompt est jointe à la carte. <code>tuios task attach</code> joint des fichiers, des liens, une capture d'écran (<code>--screenshot -w PANE</code>) ou le texte d'un panneau (<code>--capture -w PANE</code>) : un journal, un diff, une note, un diagramme, la pull request. Le démon stocke chaque fichier une fois, par son empreinte, dans la limite de 8 Mio par fichier et 20 fichiers par carte.</p>
+
+<h4>5.2 Les étapes</h4>
+<p>Les étapes sont fixes et ordonnées : <code>todo</code>, <code>plan</code>, <code>doing</code>, <code>verify</code>, <code>review</code>, <code>shipped</code>, <code>done</code>. <code>[tasks] stages</code> choisit celles qui ont une colonne, sans changer leur ordre.</p>
+<figure class="fig">
+<svg viewBox="0 0 640 150" width="100%" role="img" aria-label="Les étapes d'une carte">
+<rect class="hn-n" x="8" y="40" width="72" height="34" rx="4"/><text class="hn-t" x="24" y="61">todo</text>
+<rect class="hn-n" x="98" y="40" width="72" height="34" rx="4"/><text class="hn-t" x="116" y="61">plan</text>
+<rect class="hn-hl" x="188" y="40" width="72" height="34" rx="4"/><text class="hn-t" x="204" y="61">doing</text>
+<rect class="hn-or" x="278" y="40" width="72" height="34" rx="4"/><text class="hn-t" x="292" y="61">verify</text>
+<rect class="hn-bl" x="368" y="40" width="72" height="34" rx="4"/><text class="hn-t" x="382" y="61">review</text>
+<rect class="hn-gr" x="458" y="40" width="80" height="34" rx="4"/><text class="hn-t" x="468" y="61">shipped</text>
+<rect class="hn-gy" x="556" y="40" width="72" height="34" rx="4"/><text class="hn-t" x="576" y="61">done</text>
+<path class="hn-e" d="M80,57 L96,57" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M170,57 L186,57" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M260,57 L276,57" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M350,57 L366,57" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M440,57 L456,57" marker-end="url(#hn-ar)"/>
+<path class="hn-e" d="M538,57 L554,57" marker-end="url(#hn-ar)"/>
+<path class="hn-ed" d="M314,74 C300,120 60,120 44,76" marker-end="url(#hn-ar)"/>
+<text class="hn-xs" x="120" y="128">verify échoue : retour en todo, une tentative de plus</text>
+<path class="hn-ea" d="M44,40 C60,8 200,8 222,38" marker-end="url(#hn-ac)"/>
+<text class="hn-xs" x="70" y="16">claim</text>
+<text class="hn-xs" x="254" y="100">task done</text>
+<text class="hn-xs" x="370" y="100">PR ouverte</text>
+<text class="hn-xs" x="456" y="100">PR fusionnée</text>
+</svg>
+<figcaption>Figure 4. Le cycle d'une carte. Prendre la carte la met en doing ; l'agent qui a fini l'envoie en verify (s'il y a une commande de vérification) ou en review ; la pull request la fait avancer jusqu'à shipped ; seule la personne la met en done.</figcaption>
+</figure>
+<p>Les mouvements de base sont ceux des commandes :</p>
+<ul>
+<li><code>tuios task claim t1</code> ou <code>claim --next</code> (la plus ancienne carte libre, non bloquée) : la carte passe de <code>todo</code> ou <code>plan</code> à <code>doing</code>, tenue par le panneau qui la prend. Deux panneaux qui prennent en même temps reçoivent deux cartes différentes ;</li>
+<li><code>tuios task done t1</code> depuis le panneau qui la tient, c'est l'agent qui dit « j'ai fini ». La carte est libérée, et va en <code>verify</code> si le tableau a une commande de vérification, en <code>review</code> sinon. Elle n'est pas close : la fermer est l'affaire de la personne ;</li>
+<li><code>tuios task stage t1 review</code> la déplace à la main ; <code>block t1 attend l'API --clear</code> la bloque ou la débloque ; <code>release</code> la libère ; <code>rm</code> la supprime.</li>
+</ul>
+<p>S'y ajoutent les <b>mouvements automatiques</b>. tuios déplace une carte quand il constate un fait sur son travail, sauf si <code>[tasks] auto_stage = false</code> :</p>
+<table class="chap-table">
+<tr><th>Fait constaté</th><th>De</th><th>Vers</th></tr>
+<tr><td>plan retenu pour approbation</td><td>todo, doing</td><td>plan</td></tr>
+<tr><td>plan approuvé dans la vue</td><td>plan</td><td>doing</td></tr>
+<tr><td><code>tuios fan verify</code> démarre</td><td>doing</td><td>verify</td></tr>
+<tr><td>aucune tentative ne passe</td><td>verify</td><td>doing</td></tr>
+<tr><td>pull request ouverte</td><td>plan, doing, verify</td><td>review</td></tr>
+<tr><td>pull request fusionnée</td><td>jusqu'à review</td><td>shipped</td></tr>
+<tr><td>pull request fermée</td><td>review</td><td>doing</td></tr>
+</table>
+<p>Un mouvement ne part que des étapes indiquées : une carte placée ailleurs à la main y reste. Une carte bloquée ou close ne bouge jamais seule, et l'historique de la carte nomme chaque fait qui l'a déplacée. L'étape <code>plan</code> n'est atteinte que si <code>[agents.approvals]</code> retient les plans de ce harnais et que la personne n'est pas devant le panneau : un plan approuvé directement dans le panneau ne déplace rien.</p>
+
+<h4>5.3 Le tableau à l'écran</h4>
+<p><kbd>b</kbd> dans la vue des agents affiche le tableau, une colonne par étape, avec les cartes de toutes les sessions ; <kbd>b</kbd> revient aux agents, et <kbd>B</kbd> passe des colonnes à une liste. Les touches :</p>
+<ul>
+<li><kbd>h</kbd>, <kbd>l</kbd>, <kbd>j</kbd>, <kbd>k</kbd> se déplacent entre colonnes et cartes ; <kbd>H</kbd> et <kbd>L</kbd> déplacent la carte d'une étape ; la souris peut aussi glisser une carte d'une colonne à l'autre ;</li>
+<li><kbd>Enter</kbd> va au panneau qui tient la carte ; sur une carte libre, il ouvre la fiche New agent pré-remplie avec son prompt, pour lancer un agent dessus ;</li>
+<li><kbd>t</kbd> donne la carte au panneau qui a le focus ; <kbd>n</kbd> ajoute une carte ; <kbd>Space</kbd> en montre l'aperçu ;</li>
+<li><kbd>F</kbd> replie une colonne : <code>done</code> commence repliée ;</li>
+<li><kbd>M</kbd>, sur une carte en <code>review</code>, propose de valider, pousser ou ouvrir la pull request (section 6.5) ;</li>
+<li><kbd>Ctrl</kbd>+<kbd>T</kbd> fait passer la distribution de <code>manual</code> à <code>pull</code> puis à <code>auto</code>, et <kbd>Ctrl</kbd>+<kbd>X</kbd> la suspend ou la relance.</li>
+</ul>
+
+<h4>5.4 La distribution : manual, pull, auto</h4>
+<p>Le tableau d'un projet (<code>--project .</code>) ou d'une session a un <b>mode de distribution</b> (<i>dispatch</i>), qui dit comment les cartes trouvent un agent :</p>
+<ul>
+<li><b><code>manual</code></b> : la personne lance chaque carte, par <kbd>Enter</kbd>, <kbd>t</kbd> ou une commande. C'est le mode par défaut ;</li>
+<li><b><code>pull</code></b> : un agent qui finit sa carte reçoit la suivante, la plus ancienne en <code>todo</code>, <code>plan</code> ou <code>doing</code> que personne ne tient, non bloquée, non marquée <code>--ask-first</code>, et destinée à son harnais ou à tous. L'agent l'apprend par un courrier de tuios ; la distribution ne tape rien dans son panneau, et ne donne aucune carte à un panneau qui attend la personne ;</li>
+<li><b><code>auto</code></b> : tuios lance lui-même, pour chaque carte ouverte, l'agent du <i>preset</i> du tableau, dans un nouveau worktree. Le nombre d'agents simultanés est borné par <code>cap</code> (3 par défaut, et 2 par machine).</li>
+</ul>
+<pre class="code">tuios task dispatch mode pull --project .
+tuios task dispatch mode auto --project . --agent claude --model opus \
+    --permission-mode acceptEdits
+tuios task dispatch cap 4 --project .
+tuios task dispatch status --project .</pre>
+<p>Le mode <code>pull</code> convient à une petite équipe d'agents de longue durée, chacun dans son worktree, qui vident une file de cartes. Le mode <code>auto</code> convient à une file de tâches indépendantes, chacune assez bien décrite pour qu'un agent neuf la mène seul. Dans les deux cas, la qualité du prompt de la carte décide de tout : une carte doit se suffire à elle-même, nommer les fichiers, dire ce qui compte comme fini et comment le vérifier.</p>
+
+<h4>5.5 La vérification</h4>
+<p>Un agent qui dit avoir fini n'a pas forcément fini. Le tableau peut avoir une <b>commande de vérification</b>, que tuios exécute lui-même dans le worktree de la carte, sur la machine du panneau, jamais dans un panneau :</p>
+<pre class="code">tuios task dispatch verify 'go test ./...' --project .</pre>
+<p>Quand l'agent fait <code>task done</code>, la carte passe en <code>verify</code> et la commande s'exécute, dans une limite de temps (<code>--verify-timeout</code>, 600 secondes par défaut). Si elle réussit, la carte passe en <code>review</code>. Si elle échoue, la carte retourne en <code>todo</code> avec la dernière ligne de la sortie et une tentative de plus, et la distribution la redonnera. La commande de vérification ne peut être fixée que par la personne : elle est refusée depuis tous les panneaux, pour qu'un agent ne puisse pas se donner une vérification complaisante.</p>
+<p>C'est l'application, à l'échelle d'un tableau, de l'idée des récompenses vérifiables : on ne fait pas confiance au jugement de l'agent sur son propre travail, on le confronte à un test. La revue humaine (<code>review</code>) n'arrive qu'après.</p>
+
+<h4>5.6 Les garde-fous</h4>
+<p>Un tableau en mode <code>auto</code> peut lancer des agents toute la nuit. Plusieurs interrupteurs l'empêchent de s'emballer :</p>
+<ul>
+<li><code>tuios task dispatch pause</code> arrête toute distribution d'un coup. N'importe quel panneau peut la suspendre ; seule la personne peut la relancer (<code>resume</code>) ;</li>
+<li><code>quiet 22:00-07:00</code> ne distribue aucune carte pendant ces heures, en heure locale (<code>quiet off</code> l'annule) ;</li>
+<li>un tableau <b>s'arrête de lui-même</b> après trois cartes distribuées d'affilée qui finissent sans être terminées : trois échecs de suite signalent en général un prompt, un environnement ou une vérification à revoir, pas un manque de chance ;</li>
+<li>toute distribution s'arrête quand un agent signale une <b>limite d'usage</b> (<code>limit_reached</code>), pour ne pas brûler les autres comptes ou abonnements sur une file qui ne peut pas avancer.</li>
+</ul>
+<p>Seul <code>resume</code> relance une distribution arrêtée, quelle que soit la raison. Depuis un panneau, toutes les actions de distribution sauf <code>pause</code> demandent le droit <code>admin</code>.</p>
+
+<h4>5.7 Écouter le tableau</h4>
+<p>Le tableau émet des événements, auxquels un script ou un agent chef d'équipe peut s'abonner :</p>
+<pre class="code">tuios subscribe --types task-claimed,task-finished,task-changed</pre>
+<p>Les sélecteurs des autres commandes connaissent les cartes : <code>task:t1</code> désigne le panneau qui tient <code>t1</code>, <code>stage:verify</code> ceux dont la carte est en vérification. Une carte de projet se manipule depuis une autre machine avec <code>-s HÔTE:SESSION</code> : le démon local transmet la demande à la machine propriétaire de la carte, qui enregistre le panneau distant comme détenteur.</p>
+
+<h4>5.8 Un exemple complet</h4>
+<p>Un dépôt Go, cinq petites tâches indépendantes, une soirée :</p>
+<ol>
+<li>On crée les cartes, chacune avec un prompt précis : <code>tuios task add --project . -p "$(cat briefs/t-gigue.md)" gigue configurable</code>, et ainsi de suite. Une tâche délicate reçoit <code>--ask-first</code>.</li>
+<li>On fixe la vérification et les garde-fous : <code>dispatch verify 'go test ./... &amp;&amp; go vet ./...'</code>, <code>cap 3</code>, <code>quiet 01:00-07:00</code>, et <code>tuios keep-awake agents</code>.</li>
+<li>On passe en <code>auto</code> avec un preset raisonnable : <code>--agent claude --permission-mode acceptEdits</code>. tuios lance trois agents, chacun dans son worktree ; le rail les regroupe sous le dépôt.</li>
+<li>Pendant ce temps, on travaille sur la tâche marquée <code>--ask-first</code>. La vue des agents ne remonte que ce qui demande la personne ; les autres groupes restent repliés.</li>
+<li>Les cartes arrivent en <code>review</code> après avoir passé la vérification. On relit chacune (<kbd>v</kbd>), on laisse des notes, on renvoie ou l'on livre (<kbd>M</kbd>). Les pull requests fusionnées font passer leurs cartes en <code>shipped</code>.</li>
+<li>Le soir, on range : <code>tuios worktree rm … --stash</code> pour les branches livrées, ce qui libère mémoire, disque et rail (section 3.6).</li>
+</ol>
+<p>Le tableau sert ainsi les deux questions du dossier à la fois : il dit ce qu'il reste à faire, et il fait des agents des processus éphémères, lancés pour une carte et retirés avec elle, plutôt que des sessions qui s'accumulent.</p>

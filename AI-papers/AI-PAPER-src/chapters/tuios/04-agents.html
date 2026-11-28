@@ -1,0 +1,92 @@
+<h3 class="part" id="tuios-4">IV. Les agents dans tuios</h3>
+
+<p>Pour tuios, un agent est un programme qui tourne dans un panneau et qui déclare son état. Tout ce qui suit, la vue des agents, le tableau des tâches, les éventails, repose sur cette déclaration. Elle se fait sans que l'agent le sache : ce sont les crochets de son harnais qui préviennent tuios.</p>
+
+<h4>4.1 Les états d'un agent</h4>
+<p>Chaque panneau porte un état sémantique, que le harnais rapporte au démon (<code>tuios set-agent-state</code>) :</p>
+<table class="chap-table">
+<tr><th>État</th><th>Sens</th><th>Ce qu'il demande</th></tr>
+<tr><td><code>working</code></td><td>en plein tour</td><td>rien ; au plus un courrier</td></tr>
+<tr><td><code>needs_input</code></td><td>attend une réponse</td><td>la personne</td></tr>
+<tr><td><code>done</code></td><td>a fini un tour</td><td>une relecture</td></tr>
+<tr><td><code>idle</code></td><td>au repos</td><td>rien</td></tr>
+<tr><td><code>errored</code></td><td>a signalé une erreur</td><td>lire le panneau</td></tr>
+<tr><td><code>limit_reached</code></td><td>limite d'usage atteinte</td><td>attendre la remise à zéro</td></tr>
+<tr><td><code>none</code>, <code>unknown</code></td><td>pas d'agent, ou état inconnu</td><td>rien</td></tr>
+</table>
+<p>Deux champs précisent l'état. <code>blocked_by</code> dit sur quoi attend un agent en <code>needs_input</code> : une <b>autorisation</b> (<code>approval</code>, par exemple lancer une commande), une <b>question</b> (<code>question</code>) ou une <b>authentification</b> (<code>auth</code>). <code>message</code> donne une ligne : la première ligne de la dernière réponse, ou la ligne que l'agent a choisi de rapporter (<code>tuios set-agent-state done -m '3 pages réécrites'</code>). Pour <code>limit_reached</code>, le message porte l'heure de remise à zéro (« resets 3pm »), et tuios l'affiche.</p>
+<p>Ces états alimentent tout : la marque devant chaque agent dans le rail (● au travail, ◐ en attente, ✓ fini), le groupe de la vue des agents, les notifications de bureau, le crochet <code>after-agent-state</code>, et les sélecteurs des commandes (<code>state:idle</code>, <code>needs:you</code>).</p>
+
+<h4>4.2 Brancher les harnais</h4>
+<p><code>tuios integration install</code> pose les crochets des harnais que tuios connaît : Claude Code, Codex, Gemini CLI, GitHub Copilot CLI et d'autres, chacun décrit par un <i>manifeste</i> qui dit comment détecter son état, comment le reprendre et quels réglages il accepte. Les crochets rapportent l'état, enregistrent l'identifiant de conversation (section 3.1), signalent les demandes d'autorisation et, pour certains harnais, permettent d'y répondre depuis tuios. Un harnais sans crochets est reconnu par son nom de processus et son écran, avec un état plus approximatif.</p>
+<p>Le même mécanisme expose tuios aux agents. Un agent qui tourne dans un panneau reçoit <code>TUIOS_PANE_ID</code> et <code>TUIOS_SESSION</code>, et peut, par la ligne de commande ou par le serveur MCP de tuios, lire les autres panneaux, attendre un événement, envoyer du courrier ou poser une question à la personne. <code>tuios --skill</code> imprime le mode d'emploi destiné aux agents eux-mêmes, découpé en sujets (<code>fleet</code>, <code>lead</code>, <code>tasks</code>…).</p>
+
+<h4>4.3 La vue des agents</h4>
+<p><kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>i</kbd> ouvre la <b>vue des agents</b>, qui a remplacé l'ancienne boîte de réception (Inbox) : les éléments de l'Inbox sont devenus son premier groupe. À gauche, la liste de tous les agents de toutes les sessions ; à droite, le fil de l'agent sélectionné, avec son dernier prompt, ses dernières réponses et ce qu'il attend. Les agents sont répartis en cinq groupes, dans cet ordre :</p>
+<ol>
+<li><b>Needs you</b> : autorisations, questions, plans à approuver, courrier pour la personne, erreurs et lignes de reprise ;</li>
+<li><b>Ready for review</b> : un tour terminé que la personne n'a pas encore regardé ;</li>
+<li><b>Working</b> ;</li>
+<li><b>Idle</b> ;</li>
+<li><b>Settled</b> : les agents rangés, et ceux au repos depuis plus d'une heure (section 2.1).</li>
+</ol>
+<p>Dans un groupe, l'attente la plus ancienne vient en tête, et <kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>o</kbd>, depuis n'importe où, mène directement à l'élément le plus ancien de « Needs you ». Un agent ne change de groupe qu'après 0,4 seconde dans son nouvel état, pour qu'un crochet qui bascule très vite ne fasse pas sauter la liste. Le tri (<kbd>s</kbd>) peut aussi grouper par session, par machine ou par projet.</p>
+
+<figure class="fig">
+<svg viewBox="0 0 640 196" width="100%" role="img" aria-label="La vue des agents">
+<rect class="hn-gy" x="10" y="8" width="620" height="180" rx="6"/>
+<rect class="hn-n" x="20" y="18" width="290" height="160" rx="4"/>
+<text class="hn-t" x="30" y="34">Needs you  2</text>
+<text class="hn-c" x="30" y="50">◐ api-auth   claude  approval  4m</text>
+<text class="hn-c" x="30" y="64">◐ migr       codex   question  1m</text>
+<text class="hn-t" x="30" y="84">Ready for review  1</text>
+<text class="hn-c" x="30" y="100">✓ docs-cli   codex   docs      2m</text>
+<text class="hn-t" x="30" y="120">Working  3  ◐ ◐ ◐</text>
+<text class="hn-t" x="30" y="140">Idle  1</text>
+<text class="hn-c" x="30" y="156">· bench      claude  cache     6m</text>
+<text class="hn-t" x="30" y="172">Settled  +5 at rest</text>
+<rect class="hn-hl" x="320" y="18" width="300" height="160" rx="4"/>
+<text class="hn-t" x="330" y="34">api-auth : Allow Bash?</text>
+<text class="hn-c" x="330" y="54">$ go test ./internal/auth/...</text>
+<text class="hn-s" x="330" y="80">a  autoriser une fois</text>
+<text class="hn-s" x="330" y="95">A  toujours autoriser</text>
+<text class="hn-s" x="330" y="110">X  rejeter     R  rejeter et dire pourquoi</text>
+<text class="hn-s" x="330" y="125">r  répondre    space  lire le prompt</text>
+<text class="hn-s" x="330" y="140">enter  aller au panneau</text>
+<text class="hn-xs" x="330" y="166">b : tableau des tâches    n : nouvel agent</text>
+</svg>
+<figcaption>Figure 3. La vue des agents, schématisée. À gauche, les cinq groupes, avec Working replié et Settled réduit à son compte ; à droite, le fil de l'agent sélectionné et les réponses possibles.</figcaption>
+</figure>
+
+<h4>4.4 Répondre sans changer de panneau</h4>
+<p>L'intérêt de la vue est de répondre aux agents là où l'on est. Sur une autorisation que la vue tient pour la personne :</p>
+<ul>
+<li><kbd>a</kbd> l'accorde une fois, ou approuve un plan ; <kbd>A</kbd> l'accorde toujours ;</li>
+<li><kbd>X</kbd> la rejette, ou laisse un plan en planification ; <kbd>R</kbd> la rejette en disant pourquoi ;</li>
+<li>les chiffres <kbd>1</kbd>, <kbd>2</kbd> et <kbd>3</kbd> font de même (une fois, toujours, rejeter), et sur une question posée avec <code>ask-human</code> un chiffre choisit la réponse de ce numéro.</li>
+</ul>
+<p>Pour le reste : <kbd>r</kbd> ou <kbd>i</kbd> écrit une réponse à l'agent, <kbd>Space</kbd> ouvre son prompt pour y répondre sur place, <kbd>Enter</kbd> va à son panneau, <kbd>v</kbd> ouvre la revue de ses changements (partie VI), <kbd>y</kbd> reprend une conversation sur une ligne de reprise. <kbd>d</kbd> écarte une demande, <kbd>z</kbd> la met en sommeil pour une durée qu'on choisit de <kbd>1</kbd> à <kbd>4</kbd>, <kbd>u</kbd> annule le dernier écart, sommeil ou rangement.</p>
+<p>Avec des <b>marques</b>, tout se fait en masse : <kbd>x</kbd> marque un agent, <kbd>*</kbd> les marque tous, puis <kbd>r</kbd> répond à chacun, <kbd>1</kbd> accorde les autorisations, <kbd>3</kbd> les rejette, <kbd>d</kbd> écarte, <kbd>z</kbd> met en sommeil, <kbd>D</kbd> range et <kbd>y</kbd> reprend toutes les conversations marquées. La recherche (<kbd>/</kbd>) accepte des sélecteurs comme <code>harness:codex</code> ou <code>state:idle</code>, et <kbd>f</kbd> filtre successivement sur ce qui demande la personne, puis sur chaque type de demande.</p>
+<div class="box"><div class="box-t">Les règles de risque</div>
+Une autorisation dont la commande correspond à une règle de risque est marquée <code>risky:</code>, et le rail affiche le mot <code>risky</code>. <kbd>1</kbd> et <kbd>2</kbd> ne l'accordent alors qu'à la seconde pression de la même touche, dans les trois secondes ; la première affiche par exemple « Press 1 again by 14:03:07 to allow rm -rf build/ » et n'envoie rien. C'est un garde-fou contre le réflexe d'accepter sans lire, qui guette quiconque répond à vingt demandes par heure.</div>
+
+<h4>4.5 Créer un agent depuis la vue</h4>
+<p><kbd>n</kbd>, ou la ligne « + New agent », ouvre la fiche <b>New agent</b>. On y écrit la tâche et l'on choisit l'agent (Claude Code, Codex…), le modèle, l'effort, le mode de permissions, le lieu (le dossier courant ou un nouveau worktree), la machine, et le nombre de tentatives : au-delà d'une, la fiche lance un éventail (section 6.2). C'est l'équivalent interactif de <code>tuios start-agent</code> et de <code>tuios fan</code>, et le moyen le plus rapide de lancer un agent dans un worktree propre sans taper de commande.</p>
+
+<h4>4.6 Les agents dans le rail</h4>
+<p>La section des agents du rail reprend la même information sous une forme compacte : une ligne par agent, sa marque d'état, son besoin (<code>approval</code>, <code>question</code>, <code>risky</code>) et son âge. Quand le curseur du rail est sur un agent, quelques touches agissent sur lui : <kbd>r</kbd> lui répond, <kbd>v</kbd> ouvre la revue de ses changements, <kbd>z</kbd> met sa demande en sommeil, <kbd>u</kbd> remarque comme non lu son dernier tour, <kbd>Space</kbd> déplie ses sous-agents. Hors du rail, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> et <kbd>K</kbd> (ou <kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>J</kbd> et <kbd>K</kbd>) passent d'un agent au suivant, dans l'ordre du rail, en changeant de session si besoin.</p>
+
+<h4>4.7 Ce qu'un panneau a le droit de faire</h4>
+<p>Un agent qui peut taper dans les autres panneaux peut aussi y faire des dégâts. tuios donne donc à chaque panneau des <b>droits</b> (<i>grants</i>) qui disent ce qu'un processus du panneau peut faire par tuios :</p>
+<ul>
+<li><code>read</code> : lire sa propre session et son groupe d'éventail ;</li>
+<li><code>write</code> : taper dans sa session, dans les panneaux qui ne tiennent rien qu'il ne tienne pas ;</li>
+<li><code>mail</code> : laisser du courrier dans n'importe quelle session ;</li>
+<li><code>fan</code> : écrire dans son groupe d'éventail et lancer des agents ;</li>
+<li><code>task</code> : modifier les cartes du tableau ;</li>
+<li><code>respond</code> : répondre aux demandes sans la personne ;</li>
+<li><code>files</code> : copier des fichiers avec <code>tuios cp</code> ;</li>
+<li><code>admin</code> : tout le reste.</li>
+</ul>
+<p>En mode <code>open</code>, celui par défaut, un panneau tient <code>admin</code>, pour que les scripts existants continuent de marcher. Le mode <code>strict</code> (<code>[agents.permissions] mode = "strict"</code>) ne donne par défaut que <code>read</code>, <code>write</code> et <code>fan</code>. <code>admin</code> n'inclut jamais <code>respond</code>, et aucun réglage par défaut ne le donne : par construction, un agent ne répond pas aux autorisations d'un autre agent à la place de la personne. Les droits se fixent au lancement (<code>--grants</code> de <code>start-agent</code>, <code>fan</code> et <code>new-window</code>) ou ensuite avec <code>tuios set-pane-grants</code>, et <code>tuios pane-grants</code> les affiche.</p>
+<p>Deux autres protections s'ajoutent. Le texte qu'un agent lit dans un autre panneau ou dans un courrier lui est remis encadré comme donnée non fiable, jamais comme instruction ; et les réponses tapées par la personne portent une marque <code>verified_human</code> que les agents ne peuvent pas imiter. Un agent qui reçoit d'un autre agent la demande de lancer quelque chose doit la montrer à la personne, pas l'exécuter.</p>

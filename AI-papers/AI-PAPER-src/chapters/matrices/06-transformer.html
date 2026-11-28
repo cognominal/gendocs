@@ -1,0 +1,228 @@
+<h3 class="part" id="mx-6">VI. Les matrices du Transformer</h3>
+
+<p>Le Transformer (<a href="#p9">fiche 9</a> ; voir aussi le dossier qui lui est consacré) traite une séquence de T jetons représentés chacun par un vecteur de dimension d. Toute la séquence tient donc dans une matrice X de forme T × d : une ligne par jeton, conformément à la convention de PyTorch. Un bloc de Transformer transforme cette matrice en une autre matrice de même forme, et un modèle empile des dizaines de blocs. Cette partie suit X à travers un bloc, opération par opération.</p>
+<table class="chap-table">
+<tr><th>Notation</th><th>Sens</th><th>Llama 3 8B</th></tr>
+<tr><td>T</td><td>longueur de la séquence</td><td>jusqu'à 8 192</td></tr>
+<tr><td>d</td><td>dimension du modèle</td><td>4 096</td></tr>
+<tr><td>H</td><td>nombre de têtes</td><td>32</td></tr>
+<tr><td>d<sub>h</sub></td><td>dimension d'une tête, d/H</td><td>128</td></tr>
+<tr><td>f</td><td>dimension du MLP</td><td>14 336</td></tr>
+<tr><td>V</td><td>taille du vocabulaire</td><td>128 256</td></tr>
+</table>
+
+<h4>6.1 Le plongement : une matrice qu'on indexe</h4>
+<p>Le texte est d'abord découpé en <a href="#g-jeton">jetons</a>, chacun identifié par un entier entre 0 et V − 1. Le <b>plongement</b> (<i>embedding</i>) associe à chaque identifiant un vecteur de dimension d, lu dans une matrice E de forme V × d : le jeton numéro 3 est représenté par la ligne 3 de E. Mathématiquement, c'est un produit matriciel : si l'on code le jeton par un vecteur <b>one-hot</b> (des zéros partout et un 1 en position 3), son produit par E sélectionne la ligne 3.</p>
+<pre class="code">torch.manual_seed(0)
+E = nn.Embedding(10, 4)                  # vocabulaire de 10 jetons, dimension 4
+ids = torch.tensor([3, 7])
+onehot = F.one_hot(ids, 10).float()
+print(onehot.shape)
+print(torch.allclose(E(ids), onehot @ E.weight))</pre>
+<div class="mx-out">torch.Size([2, 10])
+True</div>
+<p>En pratique, on ne fait jamais ce produit, qui multiplierait des milliers de zéros : <code>nn.Embedding</code> lit directement la ligne. Mais l'équivalence explique comment le plongement apprend. Le gradient de E est le produit du gradient des sorties par la matrice one-hot, si bien que seules les lignes des jetons présents dans le lot reçoivent une mise à jour. À la sortie du modèle, la <b>tête de langage</b> fait l'opération inverse : elle multiplie le vecteur final h (dimension d) par une matrice V × d, et obtient un score par jeton du vocabulaire. Beaucoup de modèles (GPT-2, Gemma) utilisent la même matrice à l'entrée et à la sortie, transposée (<i>weight tying</i>) : le score d'un jeton est alors le produit scalaire entre h et le plongement de ce jeton.</p>
+
+<h4>6.2 Requêtes, clés et valeurs : trois projections</h4>
+<p>L'<a href="#g-attention">attention</a> permet à chaque jeton de recueillir de l'information auprès des autres. Elle commence par trois produits matriciels, qui projettent chaque ligne de X dans trois rôles différents :</p>
+<p class="formula">Q = X W<sub>Q</sub> &nbsp;&nbsp; K = X W<sub>K</sub> &nbsp;&nbsp; V = X W<sub>V</sub></p>
+<p>Chaque matrice de projection est de forme d × d (dans la convention ligne). La ligne i de Q est la <b>requête</b> du jeton i, ce qu'il cherche ; la ligne j de K est la <b>clé</b> du jeton j, ce qu'il offre comme repère ; la ligne j de V est sa <b>valeur</b>, l'information qu'il transmet s'il est choisi. Un jeton de pronom peut ainsi émettre une requête « quel nom masculin singulier me précède ? » et un nom, publier une clé « je suis un nom masculin singulier ». Rien de ceci n'est programmé : les trois matrices sont apprises, et leur rôle émerge de l'entraînement. En pratique, on concatène les trois matrices en une seule de forme d × 3d et on fait un seul produit, plus efficace sur GPU, qu'on découpe ensuite.</p>
+
+<h4>6.3 Les scores : QKᵀ et la division par √d</h4>
+<p>La pertinence du jeton j pour le jeton i est mesurée par le produit scalaire de la requête i et de la clé j. Tous ces produits scalaires d'un coup forment le produit matriciel</p>
+<p class="formula">S = Q Kᵀ / √d<sub>k</sub></p>
+<p>une matrice T × T dont le coefficient (i, j) est q<sub>i</sub>·k<sub>j</sub> (première lecture du produit, section 2.7). C'est la seule matrice du Transformer dont la taille dépend du carré de la longueur de la séquence : pour T = 8 192, elle a 67 millions de coefficients par tête, d'où le coût quadratique de l'attention et l'intérêt de <a href="#g-flashattention">FlashAttention</a>, qui la calcule par tuiles sans jamais la stocker entière.</p>
+<p>La division par √d<sub>k</sub> (d<sub>k</sub> est la dimension des requêtes et des clés) a une raison statistique simple. Si les coordonnées de q et de k sont indépendantes, de moyenne nulle et de variance 1, leur produit scalaire est une somme de d<sub>k</sub> termes de variance 1, donc de variance d<sub>k</sub> et d'écart-type √d<sub>k</sub> :</p>
+<pre class="code">torch.manual_seed(0)
+for dk in [16, 64, 256, 1024]:
+    q, k = torch.randn(10000, dk), torch.randn(10000, dk)
+    s = (q * k).sum(-1)
+    print(f'{dk:5d} {s.std().item():6.2f} {(s / dk**0.5).std().item():5.2f}')</pre>
+<div class="mx-out">16   3.97  0.99
+   64   7.97  1.00
+  256  16.16  1.01
+ 1024  32.08  1.00</div>
+<p>Sans cette division, les scores deviendraient d'autant plus grands que la dimension est élevée, et la softmax qui suit serait saturée : elle donnerait presque tout le poids à un seul jeton, avec des gradients presque nuls pour les autres. Diviser par √d<sub>k</sub> ramène l'écart-type à 1 quelle que soit la dimension. C'est le même raisonnement que pour l'initialisation (section 5.7).</p>
+
+<h4>6.4 Masque causal et softmax</h4>
+<p>Un modèle de langage prédit le jeton suivant ; le jeton i ne doit donc pas voir les jetons j > i, qui sont l'avenir. On applique un <b>masque causal</b> : les coefficients au-dessus de la diagonale de S sont remplacés par −∞. On applique ensuite la <a href="#g-softmax-et-temperature">softmax</a> à chaque ligne :</p>
+<p class="formula">a<sub>ij</sub> = exp(s<sub>ij</sub>) / Σ<sub>j'</sub> exp(s<sub>ij'</sub>)</p>
+<p>Chaque ligne de la matrice A obtenue est une distribution de probabilité, avec des coefficients positifs dont la somme vaut 1, et les coefficients masqués, exp(−∞) = 0, sont nuls. La matrice A est donc triangulaire inférieure. La sortie de l'attention est le produit</p>
+<p class="formula">O = A V</p>
+<p>dont la ligne i est une moyenne pondérée des valeurs des jetons 1 à i, avec les poids a<sub>ij</sub> (troisième lecture du produit : chaque ligne de O est une ligne de A multipliée par V). Toute l'attention tient en une formule, softmax(QKᵀ/√d<sub>k</sub> + masque) V : deux produits matriciels séparés par une normalisation ligne par ligne. Elle n'a aucun paramètre propre : tous ses paramètres sont dans les projections.</p>
+<p>La softmax est la seule opération non linéaire de l'attention. Sans elle, AV = (QKᵀ)V serait un produit de trois matrices dépendant de X, c'est-à-dire un polynôme de degré 3 en X. Avec elle, l'attention réalise une sorte de recherche « douce » dans une table : la requête est comparée à toutes les clés et le résultat mélange les valeurs des clés les plus proches.</p>
+
+<p><b>L'attention calculée à la main.</b> Pour voir les quatre étapes à l'œuvre, prenons trois jetons de dimension 2, x<sub>1</sub> = (1, 0), x<sub>2</sub> = (0, 1) et x<sub>3</sub> = (1, 1). Pour simplifier, on prend W<sub>Q</sub> = W<sub>K</sub> = I, de sorte que les requêtes et les clés sont les jetons eux-mêmes, et des valeurs faciles à suivre : v<sub>1</sub> = (10, 0), v<sub>2</sub> = (0, 10), v<sub>3</sub> = (5, 5).</p>
+<pre class="code">X = torch.tensor([[1., 0.], [0., 1.], [1., 1.]])     # trois jetons, d = 2
+Q, K, V = X, X, torch.tensor([[10., 0.], [0., 10.], [5., 5.]])
+S = Q @ K.T / math.sqrt(2)
+print(S)
+S = S.masked_fill(torch.triu(torch.ones(3, 3, dtype=torch.bool), 1), float('-inf'))
+A = S.softmax(-1)
+print(A)
+print(A @ V)</pre>
+<div class="mx-out">tensor([[0.707, 0.000, 0.707],
+        [0.000, 0.707, 0.707],
+        [0.707, 0.707, 1.414]])
+tensor([[1.000, 0.000, 0.000],
+        [0.330, 0.670, 0.000],
+        [0.248, 0.248, 0.503]])
+tensor([[10.000,  0.000],
+        [ 3.302,  6.698],
+        [ 5.000,  5.000]])</div>
+<p>On lit les trois tableaux de haut en bas. Les scores sont des produits scalaires divisés par √2 : x<sub>1</sub> et x<sub>2</sub> sont orthogonaux, d'où le zéro, et x<sub>3</sub> ressemble aux deux. Le masque efface le triangle supérieur, et la softmax transforme chaque ligne en une distribution de probabilité. Le premier jeton ne peut regarder que lui-même et recopie donc v<sub>1</sub>. Le deuxième se partage entre x<sub>1</sub> (score 0) et lui-même (score 0,707), ce qui donne les poids e<sup>0</sup>/(e<sup>0</sup> + e<sup>0,707</sup>) ≈ 0,33 et 0,67 ; sa sortie (3,3 ; 6,7) est la moyenne pondérée correspondante de v<sub>1</sub> et v<sub>2</sub>. Le troisième jeton donne un poids double à lui-même, mais sa sortie vaut exactement (5, 5), puisque la moyenne pondérée de v<sub>1</sub> et v<sub>2</sub> à poids égaux tombe sur v<sub>3</sub>. Chaque sortie est donc une combinaison convexe des valeurs : l'attention mélange, elle ne crée pas de vecteurs nouveaux. C'est la projection W<sub>O</sub> et le MLP qui suivent qui transforment ce mélange.</p>
+<h4>6.5 Plusieurs têtes : un reshape et une transposition</h4>
+<p>L'<a href="#g-attention-multi-tetes">attention multi-têtes</a> exécute H attentions en parallèle, chacune dans un sous-espace de dimension d<sub>h</sub> = d/H, pour que différentes têtes puissent suivre différentes relations (syntaxe, coréférence, position). On ne crée pas pour cela H petites matrices : on découpe simplement la dernière dimension des grandes matrices Q, K et V en H tranches. En PyTorch, c'est une affaire de forme, à mémoire constante (section 4.4) :</p>
+<figure class="fig">
+<svg viewBox="0 0 640 120" width="100%" role="img" aria-label="Le découpage en têtes change la forme du tenseur">
+<g font-family="DejaVu Sans Mono,monospace">
+<rect x="10" y="40" width="120" height="40" class="mx-bl"/><text class="mx-mono" x="70" y="64" text-anchor="middle">(B, T, d)</text>
+<path class="mx-e" d="M135 60 L185 60" marker-end="url(#mx-ar)"/><text class="mx-xs" x="160" y="52" text-anchor="middle">view</text>
+<rect x="190" y="40" width="30" height="40" class="mx-bl"/><rect x="220" y="40" width="30" height="40" class="mx-gr"/><rect x="250" y="40" width="30" height="40" class="mx-hl"/><rect x="280" y="40" width="30" height="40" class="mx-rd"/>
+<text class="mx-mono" x="250" y="96" text-anchor="middle">(B, T, H, d_h)</text>
+<path class="mx-e" d="M315 60 L365 60" marker-end="url(#mx-ar)"/><text class="mx-xs" x="340" y="52" text-anchor="middle">transpose(1, 2)</text>
+<rect x="370" y="10" width="80" height="22" class="mx-bl"/><rect x="380" y="34" width="80" height="22" class="mx-gr"/><rect x="390" y="58" width="80" height="22" class="mx-hl"/><rect x="400" y="82" width="80" height="22" class="mx-rd"/>
+<text class="mx-mono" x="540" y="50" text-anchor="middle">(B, H, T, d_h)</text>
+<text class="mx-xs" x="540" y="66" text-anchor="middle">H matrices T × d_h</text>
+<text class="mx-xs" x="540" y="80" text-anchor="middle">traitées comme un lot</text>
+</g>
+</svg>
+<figcaption>Figure 7. Découper la dimension d en H têtes de taille d<sub>h</sub>, puis amener l'axe des têtes devant l'axe des positions. Le tenseur obtenu est vu par <code>@</code> comme un lot de B × H matrices T × d<sub>h</sub> ; aucune donnée n'est copiée.</figcaption>
+</figure>
+<p>Voici une attention multi-têtes causale écrite à la main, comparée à la fonction optimisée de PyTorch, <code>F.scaled_dot_product_attention</code>, qui choisit automatiquement un noyau FlashAttention lorsque le matériel le permet :</p>
+<pre class="code">torch.manual_seed(0)
+B, T, d, Hh = 2, 5, 16, 4
+dh = d // Hh
+x = torch.randn(B, T, d)
+Wq, Wk, Wv, Wo = (torch.randn(d, d) / d**0.5 for _ in range(4))
+def heads(t):
+    return t.view(B, T, Hh, dh).transpose(1, 2)     # (B, T, d) -> (B, H, T, dh)
+q, k, v = heads(x @ Wq), heads(x @ Wk), heads(x @ Wv)
+s = q @ k.transpose(-2, -1) / dh**0.5                  # (B, H, T, T)
+mask = torch.triu(torch.ones(T, T, dtype=torch.bool), diagonal=1)
+s = s.masked_fill(mask, float('-inf'))
+a = torch.softmax(s, dim=-1)
+o = (a @ v).transpose(1, 2).reshape(B, T, d) @ Wo     # recoller les têtes
+ref = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+print(q.shape, s.shape, o.shape)
+print(torch.allclose(a @ v, ref, atol=1e-6))
+print(a[0, 0].round(decimals=2))                      # tête 0 du premier exemple</pre>
+<div class="mx-out">torch.Size([2, 4, 5, 4]) torch.Size([2, 4, 5, 5]) torch.Size([2, 5, 16])
+True
+tensor([[1.0000, 0.0000, 0.0000, 0.0000, 0.0000],
+        [0.9900, 0.0100, 0.0000, 0.0000, 0.0000],
+        [0.5500, 0.0500, 0.4000, 0.0000, 0.0000],
+        [0.2600, 0.0200, 0.2000, 0.5200, 0.0000],
+        [0.0600, 0.8400, 0.0800, 0.0200, 0.0100]])</div>
+<p>La dernière sortie montre la matrice d'attention A d'une tête : triangulaire inférieure, et chaque ligne a une somme égale à 1. Le premier jeton ne peut regarder que lui-même et lui donne un poids de 1. Après l'attention, les têtes sont recollées par l'opération inverse (transposition, puis <code>reshape</code>, qui copie cette fois car le tenseur n'est plus contigu), puis mélangées par une dernière projection W<sub>O</sub>.</p>
+<p>Les variantes modernes jouent sur les formes de ces matrices pour réduire la mémoire du <a href="#g-cache-kv">cache KV</a>, qui conserve K et V pour tous les jetons déjà vus pendant la génération. <a href="#g-gqa">GQA</a> partage chaque paire (K, V) entre plusieurs têtes de requêtes : Llama 3 8B a 32 têtes de requêtes mais seulement 8 de clés et valeurs, donc W<sub>K</sub> et W<sub>V</sub> sont de forme 4 096 × 1 024 et non 4 096 × 4 096. <a href="#g-mla">MLA</a> (DeepSeek-V2 et V3, <a href="#p32">fiche 32</a>) va plus loin : il factorise les projections des clés et valeurs par une matrice de rang faible, ne met en cache que le petit vecteur latent intermédiaire, et absorbe le second facteur dans les autres matrices par associativité.</p>
+
+<h4>6.6 Le perceptron, le résidu et la normalisation</h4>
+<p>Après l'attention, qui fait communiquer les positions, chaque jeton passe séparément dans un <a href="#g-perceptron-multicouche">perceptron multicouche</a> (MLP) : une matrice qui élargit le vecteur de d à f coordonnées, une non-linéarité, une matrice qui le ramène à d. C'est là que se trouvent les deux tiers des paramètres d'un modèle dense, et c'est là qu'il stocke une bonne part de ses connaissances factuelles. Le Transformer original utilisait ReLU ; les modèles actuels utilisent <a href="#g-swiglu">SwiGLU</a> (Noam Shazeer, 2020), qui ajoute une troisième matrice formant une <b>porte</b> :</p>
+<p class="formula">MLP(x) = W<sub>bas</sub> ( SiLU(x W<sub>porte</sub>) ⊙ (x W<sub>haut</sub>) )</p>
+<p>Le symbole ⊙ désigne le produit coefficient par coefficient (en PyTorch, simplement <code>*</code>). Les deux chemins sont deux projections de x ; l'un passe dans l'activation SiLU et sert à moduler l'autre. Pour garder le même nombre de paramètres qu'un MLP à deux matrices de dimension 4d, on prend f ≈ 8d/3 ; c'est l'origine du curieux 14 336 de Llama 3 (3,5 × 4 096, arrondi pour le matériel). Dans un modèle à <a href="#g-moe">mélange d'experts</a> (<a href="#p36">fiche 36</a>), il existe des dizaines de MLP par bloc, et un petit routeur, lui-même une matrice d × nombre d'experts, choisit pour chaque jeton les quelques experts qui le traiteront.</p>
+<p>Deux mécanismes empêchent les vecteurs de dériver au fil des blocs. La <a href="#g-connexion-residuelle">connexion résiduelle</a> (Kaiming He et al., 2015) ajoute la sortie de chaque sous-couche à son entrée, x ← x + f(x) : le bloc n'apprend qu'une correction, et le gradient a toujours un chemin direct, la matrice identité, vers les premières couches. La <a href="#g-normalisation-de-couche">normalisation</a> remet chaque vecteur à une taille standard avant chaque sous-couche ; la version RMSNorm (Biao Zhang et Rico Sennrich, 2019), utilisée par Llama et DeepSeek, divise x par la racine de la moyenne de ses carrés puis multiplie chaque coordonnée par un gain appris. C'est une matrice diagonale, mais dont les coefficients dépendent de x.</p>
+
+<h4>6.7 Un bloc complet en quarante lignes</h4>
+<p>On peut maintenant tout assembler. Le bloc ci-dessous est celui d'un modèle de type Llama, à quelques simplifications près (pas de RoPE, pas de GQA) ; sa dimension d = 256 en fait un petit modèle, mais le code serait le même pour d = 4 096 :</p>
+<pre class="code">class RMSNorm(nn.Module):
+    def __init__(self, d, eps=1e-6):
+        super().__init__()
+        self.g = nn.Parameter(torch.ones(d))
+        self.eps = eps
+    def forward(self, x):
+        return x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.eps) * self.g
+
+class Bloc(nn.Module):
+    def __init__(self, d=256, H=8, f=683):
+        super().__init__()
+        self.H = H
+        self.n1, self.n2 = RMSNorm(d), RMSNorm(d)
+        self.qkv = nn.Linear(d, 3 * d, bias=False)       # W_Q, W_K, W_V concaténées
+        self.o = nn.Linear(d, d, bias=False)             # W_O
+        self.up = nn.Linear(d, 2 * f, bias=False)        # W_porte et W_haut concaténées
+        self.down = nn.Linear(f, d, bias=False)          # W_bas
+    def forward(self, x):
+        B, T, d = x.shape
+        q, k, v = self.qkv(self.n1(x)).split(d, dim=-1)
+        q, k, v = (t.view(B, T, self.H, -1).transpose(1, 2) for t in (q, k, v))
+        a = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+        x = x + self.o(a.transpose(1, 2).reshape(B, T, d))
+        g, u = self.up(self.n2(x)).chunk(2, dim=-1)
+        return x + self.down(F.silu(g) * u)
+
+bloc = Bloc()
+print(sum(p.numel() for p in bloc.parameters()))
+print(bloc(torch.randn(2, 10, 256)).shape)</pre>
+<div class="mx-out">787200
+torch.Size([2, 10, 256])</div>
+<p>Le compte des paramètres se fait de tête : 4d² pour l'attention (Q, K, V et O), 3df pour le MLP, et 2d pour les gains des deux normalisations, soit 4 × 65 536 + 3 × 256 × 683 + 512 = 787 200. Plus de 99,9 % des paramètres sont dans six matrices. Un modèle complet n'ajoute que le plongement, une normalisation finale et la tête de langage, et répète le bloc : 32 fois pour Llama 3 8B, 61 fois pour DeepSeek-V3. Compter les paramètres, c'est compter des coefficients de matrices.</p>
+
+<h4>6.8 RoPE : le retour des rotations 2 × 2</h4>
+<p>L'attention telle qu'on l'a décrite ignore l'ordre des jetons : permuter les lignes de X permute simplement les lignes de la sortie. Il faut donc injecter la position. La solution dominante aujourd'hui, <a href="#g-rope">RoPE</a> (<i>rotary position embedding</i>, Jianlin Su et al., 2021), est une application directe de la partie I. On découpe chaque requête et chaque clé, de dimension d<sub>h</sub>, en d<sub>h</sub>/2 paires de coordonnées, chaque paire étant vue comme un vecteur du plan. Pour le jeton en position m, on fait tourner la paire numéro i d'un angle m·θ<sub>i</sub>, avec des fréquences θ<sub>i</sub> = 10 000<sup>−2i/d<sub>h</sub></sup> qui décroissent géométriquement d'une paire à l'autre. Autrement dit, on multiplie q par une matrice diagonale par blocs dont chaque bloc est une rotation 2 × 2 :</p>
+<p class="formula">R(m) = diag( R(mθ<sub>0</sub>), R(mθ<sub>1</sub>), …, R(mθ<sub>d<sub>h</sub>/2−1</sub>) ) &nbsp; avec &nbsp; R(α) = <span class="mat"><span><i>cos α</i><i>−sin α</i></span><span><i>sin α</i><i>cos α</i></span></span></p>
+<p>Le choix des rotations n'est pas un hasard : il tient en deux propriétés vues au début du dossier. Les rotations sont orthogonales, donc RoPE ne change pas la norme des vecteurs. Surtout, dans le plan, <b>les rotations commutent et se composent en additionnant leurs angles</b>, et la transposée d'une rotation est la rotation d'angle opposé. Le score entre une requête en position m et une clé en position n vaut donc</p>
+<p class="formula">(R(m) q)·(R(n) k) = qᵀ R(m)ᵀ R(n) k = qᵀ R(n − m) k</p>
+<p>Il ne dépend que de la <b>distance</b> n − m entre les deux jetons, et non de leurs positions absolues. On le vérifie numériquement :</p>
+<pre class="code">def rope(x, base=10000.0):
+    T, dh = x.shape[-2:]
+    theta = base ** (-torch.arange(0, dh, 2) / dh)       # une fréquence par paire
+    ang = torch.arange(T)[:, None] * theta               # angle m·θ_i, forme (T, dh/2)
+    c, s = ang.cos(), ang.sin()
+    x1, x2 = x[..., 0::2], x[..., 1::2]                  # les deux coordonnées de chaque paire
+    return torch.stack((x1 * c - x2 * s, x1 * s + x2 * c), dim=-1).flatten(-2)
+torch.manual_seed(0)
+q, k = torch.randn(8), torch.randn(8)
+def score(m, n):
+    T = max(m, n) + 1
+    Q = rope(q.expand(T, 8))[m]
+    K = rope(k.expand(T, 8))[n]
+    return round((Q @ K).item(), 4)
+print(score(5, 2), score(13, 10), score(102, 99), score(5, 4))
+print(torch.allclose(rope(q.expand(20, 8)).norm(dim=-1), q.norm().expand(20)))</pre>
+<div class="mx-out">1.1783 1.1783 1.1783 -0.8072
+True</div>
+<p>Les trois premiers scores, pour un écart de 3 positions, sont identiques aux arrondis près, qu'on soit au début ou au centième jeton ; le quatrième, pour un écart de 1, diffère. La dernière ligne confirme que les normes sont conservées. Le code n'écrit jamais la matrice R(m) : comme elle est diagonale par blocs, son produit se réduit à quatre multiplications par paire, exactement la formule de la section 1.3, (x cos α − y sin α, x sin α + y cos α).</p>
+<p>Le dossier boucle ainsi sur son point de départ. Ce qui rend RoPE possible, c'est la commutativité des rotations du plan, que l'on n'aurait pas en dimension 3 (section 2.2) : on ne pourrait pas ramener deux rotations 3D successives à une seule rotation fonction de la seule différence des positions. C'est pourquoi RoPE découpe l'espace en plans indépendants. Les variantes récentes qui étendent la fenêtre de contexte (NTK-aware, YaRN, 2023) ne modifient que les fréquences θ<sub>i</sub>.</p>
+<h4>6.9 Inventaire : les matrices de Llama 3 8B</h4>
+<p>Pour finir cette partie, on peut dresser la liste complète des matrices d'un vrai modèle. Le code suivant crée les couches de Llama 3 8B sur l'appareil <code>meta</code>, un appareil fictif de PyTorch qui connaît les formes et les types mais n'alloue aucune mémoire : on peut ainsi « construire » un modèle de 16 Go sans le stocker. Les formes sont celles de <code>nn.Linear</code>, (sortie, entrée).</p>
+<pre class="code">d, L, V, f, kv = 4096, 32, 128256, 14336, 1024
+with torch.device('meta'):
+    q = nn.Linear(d, d, bias=False); k = nn.Linear(d, kv, bias=False)
+    v = nn.Linear(d, kv, bias=False); o = nn.Linear(d, d, bias=False)
+    gate = nn.Linear(d, f, bias=False); up = nn.Linear(d, f, bias=False); down = nn.Linear(f, d, bias=False)
+    emb = nn.Embedding(V, d); head = nn.Linear(d, V, bias=False)
+rows = [('embedding', emb.weight), ('q_proj', q.weight), ('k_proj', k.weight), ('v_proj', v.weight),
+        ('o_proj', o.weight), ('gate_proj', gate.weight), ('up_proj', up.weight), ('down_proj', down.weight),
+        ('lm_head', head.weight)]
+for name, w in rows:
+    print(f'{name:10s} {str(tuple(w.shape)):16s} {w.numel()/1e6:8.1f} M')
+bloc = sum(w.numel() for n_, w in rows[1:8]) + 2 * d
+total = emb.weight.numel() + L * bloc + d + head.weight.numel()
+print(f'bloc {bloc/1e6:.1f} M ; total {total/1e9:.3f} G')</pre>
+<div class="mx-out">embedding  (128256, 4096)      525.3 M
+q_proj     (4096, 4096)         16.8 M
+k_proj     (1024, 4096)          4.2 M
+v_proj     (1024, 4096)          4.2 M
+o_proj     (4096, 4096)         16.8 M
+gate_proj  (14336, 4096)        58.7 M
+up_proj    (14336, 4096)        58.7 M
+down_proj  (4096, 14336)        58.7 M
+lm_head    (128256, 4096)      525.3 M
+bloc 218.1 M ; total 8.030 G</div>
+<p>On retrouve les 8,03 milliards de paramètres annoncés par Meta. Les noms <code>q_proj</code>, <code>gate_proj</code> ou <code>down_proj</code> sont ceux des fichiers de poids distribués sur Hugging Face, où chaque matrice est stockée sous ce nom pour chacune des 32 couches. Plusieurs constats se lisent dans ce tableau :</p>
+<ul>
+<li>les trois matrices du MLP pèsent 176 millions de paramètres par bloc, contre 42 millions pour l'attention : le MLP représente 81 % d'un bloc ;</li>
+<li>grâce à GQA, les projections des clés et des valeurs sont quatre fois plus petites que celle des requêtes ;</li>
+<li>le plongement et la tête de sortie, deux matrices de 525 millions de paramètres chacune, représentent 13 % du modèle, à cause de la taille du vocabulaire ; pour un modèle de 1 milliard de paramètres avec le même vocabulaire, cette part dépasserait la moitié, d'où le partage des poids entre entrée et sortie dans les petits modèles ;</li>
+<li>aucune matrice n'est carrée en dehors de q_proj et o_proj, et les seuls autres paramètres sont les 2 × 4 096 gains des normalisations de chaque bloc.</li>
+</ul>
+<p>En bfloat16, chaque paramètre occupe 2 octets : 16 Go au total, qu'il faut lire en entier pour produire chaque jeton (section 7.3).</p>
+<div class="box"><div class="box-t">Ce qu'il faut retenir de la partie VI</div>
+<ul>
+<li>Une séquence est une matrice T × d ; un bloc la transforme en une matrice de même forme.</li>
+<li>L'attention, c'est softmax(QKᵀ/√d<sub>k</sub> + masque) V : deux produits matriciels et une normalisation par ligne. La division par √d<sub>k</sub> garde les scores de variance 1.</li>
+<li>Les têtes sont un découpage de la dimension, réalisé par <code>view</code> et <code>transpose</code>.</li>
+<li>Un bloc a 4d² + 3df paramètres, presque tous dans six matrices.</li>
+<li>RoPE fait tourner des paires de coordonnées ; comme les rotations du plan commutent, le score ne dépend que de la distance entre jetons.</li>
+</ul></div>

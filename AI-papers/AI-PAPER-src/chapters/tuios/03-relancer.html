@@ -1,0 +1,113 @@
+<h3 class="part" id="tuios-3">III. Fermer et savoir relancer</h3>
+
+<p>Pour libérer de la mémoire, il faut arrêter des programmes. tuios n'a pas de commande « mettre une session en sommeil » qui figerait ses processus sur le disque : un agent ou un serveur arrêté ne reprend pas son exécution, il redémarre. Ce qui peut revenir, en revanche, c'est tout le reste : la disposition, les répertoires, l'historique, la note, et surtout la conversation de l'agent, que son harnais conserve. La méthode consiste donc à séparer ce qui coûte (le processus) de ce qui a de la valeur (le contexte), et à garder un moyen de reconstruire le second. On distingue trois niveaux.</p>
+
+<figure class="fig">
+<svg viewBox="0 0 640 150" width="100%" role="img" aria-label="Trois niveaux de rangement">
+<rect class="hn-gr" x="10" y="20" width="195" height="110" rx="5"/>
+<text class="hn-t" x="20" y="38">1. Ranger</text>
+<text class="hn-s" x="20" y="56">agent rangé (D), espace,</text>
+<text class="hn-s" x="20" y="70">repli, note</text>
+<text class="hn-xs" x="20" y="96">libère : le rail</text>
+<text class="hn-xs" x="20" y="110">relance : rien à faire</text>
+<rect class="hn-hl" x="222" y="20" width="195" height="110" rx="5"/>
+<text class="hn-t" x="232" y="38">2. Quitter l'agent</text>
+<text class="hn-s" x="232" y="56">le panneau garde son shell</text>
+<text class="hn-s" x="232" y="70">et l'id de conversation</text>
+<text class="hn-xs" x="232" y="96">libère : ~170 Mo par agent</text>
+<text class="hn-xs" x="232" y="110">relance : tuios resume-agent</text>
+<rect class="hn-or" x="434" y="20" width="195" height="110" rx="5"/>
+<text class="hn-t" x="444" y="38">3. Tuer la session</text>
+<text class="hn-s" x="444" y="56">tout s'arrête, l'état</text>
+<text class="hn-s" x="444" y="70">tuios est effacé</text>
+<text class="hn-xs" x="444" y="96">libère : tout, et le rail</text>
+<text class="hn-xs" x="444" y="110">relance : tape + claude --continue</text>
+<path class="hn-ea" d="M205,75 L220,75" marker-end="url(#hn-ac)"/>
+<path class="hn-ea" d="M417,75 L432,75" marker-end="url(#hn-ac)"/>
+</svg>
+<figcaption>Figure 2. Trois niveaux de rangement, du plus léger au plus radical. Chacun libère plus que le précédent et demande un peu plus de préparation pour revenir.</figcaption>
+</figure>
+
+<h4>3.1 Quitter l'agent, garder la session</h4>
+<p>Le niveau intermédiaire est le plus rentable. On quitte l'agent (<code>/exit</code> dans Claude Code, ou <kbd>Ctrl</kbd>+<kbd>D</kbd> deux fois) ; le panneau revient à son shell, qui pèse moins d'un mégaoctet, et la session garde tout le reste. Ce qui permet de revenir, c'est l'<b>identifiant de conversation</b> que tuios a enregistré pour le panneau. Les crochets d'intégration que pose <code>tuios integration install</code> (pour Claude Code, Codex et d'autres harnais) le notent à chaque début de conversation ; un script peut aussi le déclarer lui-même avec <code>tuios set-agent-session</code>. Le champ <code>agent_resumable</code> de <code>tuios list-windows --json</code> dit si un panneau en a un.</p>
+<p>Pour relancer, une seule commande :</p>
+<pre class="code">tuios resume-agent                 # le panneau qui a le focus
+tuios resume-agent -w build        # un autre panneau
+tuios resume-agent -w build --dry-run   # afficher la commande sans la taper</pre>
+<p><code>resume-agent</code> tape dans le shell du panneau la commande de reprise du harnais, tirée de la section <code>[resume]</code> de son manifeste, avec l'identifiant enregistré : <code>claude --resume <i>id</i></code> pour Claude Code, <code>codex resume <i>id</i></code> pour Codex. Elle conserve les options de lancement qui comptent, comme <code>--model</code>, <code>--permission-mode</code> et <code>--effort</code>, et ne tape que si le shell est à son prompt, de sorte que la commande n'atterrit jamais dans un programme en cours. Elle rend la conversation, pas le processus : un outil qui tournait quand l'agent s'est arrêté ne s'est pas terminé, et l'agent le sait en relisant sa propre conversation.</p>
+<p>Une précaution : une option qui supprime les demandes d'autorisation (<code>--dangerously-skip-permissions</code> et ses équivalents) est signalée comme risquée, et n'est jamais reprise automatiquement ; la reprise doit être faite à la main, en connaissance de cause.</p>
+<div class="box"><div class="box-t">Recette : garer un agent</div>
+<ol>
+<li>Demander à l'agent d'écrire où il en est, par exemple dans un fichier <code>NOTES.md</code> du dépôt, ou en une ligne : <code>tuios note set -w agent-api 'reste : tests de la pagination'</code>.</li>
+<li>Quitter l'agent ; vérifier que <code>tuios resume-agent -w agent-api --dry-run</code> affiche bien une commande.</li>
+<li>Plus tard, ou après un redémarrage, <code>tuios resume-agent -w agent-api</code>.</li>
+</ol>
+L'agent revient avec toute sa conversation. La mémoire qu'il occupait (une à quatre centaines de mégaoctets) est libérée entre-temps, et le panneau, réduit à son shell, reste à sa place dans la session.</div>
+
+<h4>3.2 Après un redémarrage du démon</h4>
+<p>Le même mécanisme sert lorsque tous les agents ont été arrêtés d'un coup, par un redémarrage du démon ou de la machine. Le réglage <code>daemon.resume_agents</code> décide de ce qui se passe à la restauration :</p>
+<ul>
+<li><code>ask</code> (par défaut) : la vue des agents affiche, dans le groupe « Needs you », une ligne de reprise par panneau qui avait une conversation. On reprend ceux dont on a besoin (<kbd>y</kbd> sur la ligne, ou sur toutes les lignes marquées), et l'on écarte les autres ;</li>
+<li><code>auto</code> : tuios tape lui-même la commande de reprise dans chaque panneau ;</li>
+<li><code>off</code> : rien ; <code>tuios resume-agent</code> reste disponible.</li>
+</ul>
+<p>Le réglage par défaut est le bon pour le sujet de ce dossier. Un redémarrage devient l'occasion de faire le tri : on ne relance que les agents utiles maintenant, et les autres restent garés au niveau 2, sans coût, prêts à être repris plus tard. Les lignes de reprise sont des demandes comme les autres ; on peut les écarter (<kbd>d</kbd>) sans perdre la possibilité de reprendre.</p>
+
+<h4>3.3 Ne pas restaurer, ressusciter à la demande</h4>
+<p>Par défaut, le démon restaure toutes les sessions enregistrées à son démarrage. Pour qui accumule les sessions, il existe une autre façon de travailler : démarrer le démon avec <code>tuios daemon --no-restore</code>. Les sessions restent alors sur le disque, sans être chargées, et l'on ne ramène que celles dont on a besoin :</p>
+<pre class="code">tuios resurrect            # lister les sessions enregistrées (--json possible)
+tuios resurrect api        # restaurer « api » et s'y attacher</pre>
+<p>Une session ressuscitée revient comme après une restauration normale : disposition, répertoires, historique, note, espace et rang, avec un shell neuf par fenêtre et, selon <code>resume_agents</code>, ses lignes de reprise. Une session déjà tenue par le démon est marquée <code>live</code> dans la liste. Ce mode donne un rail court au démarrage, et une réserve de sessions qu'on rappelle par leur nom. Sa limite est qu'il s'applique au démarrage seulement : tuios n'a pas de commande pour renvoyer une session vivante sur le disque sans l'effacer. Une session qu'on veut sortir du rail en cours de journée relève donc du niveau 3.</p>
+
+<h4>3.4 Tuer et reconstruire : la tape de projet</h4>
+<p>Tuer une session (<code>tuios kill-session NOM</code>, ou <kbd>x</kbd> sur sa ligne dans le rail) libère tout et la retire de partout. Comme tuios efface aussi son état enregistré, il faut que la disposition soit décrite ailleurs. Le moyen prévu est la <a href="#g-tape-de-projet">tape de projet</a> : un fichier <code>.tuios.tape</code> à la racine du dépôt, qui décrit la session du projet dans un petit langage de disposition.</p>
+<pre class="code"># .tuios.tape du projet api
+Session "api"
+Require "go"
+
+RenameWindow "edit"
+Run "nvim ."
+
+Split vertical
+RenameWindow "agent"
+Run "claude --continue"
+
+Split horizontal
+RenameWindow "sh"
+Focus "edit"</pre>
+<p>L'en-tête accepte quatre directives : <code>Session</code> (le nom, par défaut celui du répertoire), <code>Scope session</code> ou <code>current</code>, <code>Workspace</code> et <code>Require</code>, qui saute toute la tape si un programme manque. Le corps dispose de <code>Type</code>, <code>Run</code>, <code>Enter</code>, <code>Split</code>, <code>NewWindow</code>, <code>RenameWindow</code>, <code>Focus</code>, <code>Sleep</code> et <code>EnableTiling</code>.</p>
+<p>Le point décisif est la portée <code>Scope session</code>, celle par défaut. Lorsqu'on lance la tape, tuios cherche une session du nom donné. Si elle existe, il s'y rend et ne reconstruit rien ; sinon, il crée la session, ouvre une fenêtre à la racine du projet, joue la tape et s'y rend. La documentation le dit ainsi : la session est l'objet durable, la tape est son constructeur. C'est exactement ce qu'il faut pour le niveau 3 : on tue la session sans regret, et revenir au projet la reconstruit.</p>
+<p>La ligne <code>Run "claude --continue"</code> fait le reste : Claude Code reprend la conversation la plus récente du répertoire. Comme chaque worktree est un répertoire distinct (section 3.6), chaque branche retrouve ainsi sa propre conversation. Pour en choisir une autre, <code>claude --resume</code> sans identifiant ouvre la liste des conversations du répertoire.</p>
+<p>Une tape tape des commandes dans un shell, ce qui en fait du code. tuios applique donc le modèle de direnv : en entrant dans un répertoire qui contient une tape, il affiche un bandeau et un badge <code>tape ?</code> dans le dock, sans rien exécuter. <kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>T</kbd> <kbd>t</kbd> ouvre la boîte de revue, qui montre la tape entière et propose de l'exécuter une fois (<kbd>r</kbd>), de lui faire confiance et l'exécuter (<kbd>t</kbd>), ou de ne plus jamais la proposer (<kbd>n</kbd>). La confiance est accordée à un couple (chemin, empreinte SHA-256), enregistré dans <code>$XDG_DATA_HOME/tuios/tape-trust.toml</code> : une tape modifiée redevient inconnue. Le réglage <code>[tape] autorun</code> vaut <code>ask</code> par défaut ; avec <code>auto</code>, une tape de confiance et inchangée s'exécute dès qu'on entre dans le répertoire, et revenir au projet suffit alors à reconstruire sa session.</p>
+
+<h4>3.5 Le sélecteur de sessions et les dispositions</h4>
+<p>Deux outils complètent la tape pour les projets qui n'en ont pas.</p>
+<p>Le <b>sélecteur de sessions</b> (<i>sessionizer</i>), venu de tmux, associe un nom de session à un répertoire : « va dans la session de ce projet, et crée-la si elle n'existe pas ». tuios le fournit en une commande, qu'on lie d'ordinaire à une touche ouvrant fzf dans un panneau flottant :</p>
+<pre class="code">tuios switch-session --create --cwd ~/dev/api api
+tuios new docs --detach --cwd ~/dev/docs     # créer sans s'y rendre</pre>
+<p>Avec un sélecteur, une session de projet n'a plus de valeur en soi : on la tue le soir, et la touche du sélecteur la recrée le lendemain dans le bon répertoire. Si le dépôt a une tape, elle se propose à l'entrée.</p>
+<p>Les <b>dispositions</b> enregistrent l'espace de travail affiché d'une session : <code>tuios layout save api-trois-panneaux</code>, puis <code>tuios layout load</code> dans une session neuve. <code>tuios layout export</code> transforme une disposition en tape, ce qui est la façon la plus simple d'écrire sa première <code>.tuios.tape</code> : on arrange les panneaux à la main, on exporte, puis on ajoute les commandes <code>Run</code>.</p>
+
+<h4>3.6 Les worktrees : une session par branche</h4>
+<p>Pour le travail des agents, le cas le plus fréquent est la session de <a href="#g-worktree">worktree</a> : une branche, un répertoire, une session, un ou plusieurs agents. tuios les gère de bout en bout :</p>
+<pre class="code">tuios worktree new feat/retry --agent claude   # worktree, session, agent
+tuios worktree ls                              # avec l'état de leurs agents
+tuios worktree diff api-feat-retry             # ce que la branche a changé
+tuios worktree rm api-feat-retry --stash       # retirer, garder l'inachevé</pre>
+<p>Les worktrees se placent sous <code>$XDG_DATA_HOME/tuios/worktrees/<i>dépôt</i>/<i>branche</i></code>, sauf si <code>[worktree] path</code> les met ailleurs. Le rail les regroupe sous leur dépôt (section 2.4). Pour le rangement, ils ont deux propriétés précieuses :</p>
+<ul>
+<li><b><code>worktree rm</code> ne perd rien</b> : il refuse de jeter un travail non validé, sauf si on le lui dit ; <code>--stash</code> range ce travail dans <code>git stash</code> ; et la commande ne supprime jamais la branche. Retirer la session d'une branche en pause libère donc la mémoire, le rail et le disque, et laisse la branche intacte ;</li>
+<li><b>la branche suffit à tout reconstruire</b> : <code>tuios worktree new feat/retry</code> sur une branche existante recrée le répertoire et la session, et <code>claude --continue</code> dans ce répertoire retrouve la conversation, que Claude Code range par répertoire.</li>
+</ul>
+<p>L'option <code>--setup 'pnpm i'</code>, ou <code>[worktree] setup</code> dans la configuration, prépare chaque nouveau worktree avant que l'agent démarre, et le crochet <code>after-new-worktree</code> peut y ajouter le reste (copier un <code>.env</code>, par exemple). La reconstruction devient alors aussi rapide que la création, et <code>--agent 'claude --continue'</code> relance directement l'agent dans sa conversation.</p>
+
+<h4>3.7 Choisir son niveau</h4>
+<table class="chap-table">
+<tr><th>Situation</th><th>Niveau</th><th>Pour revenir</th></tr>
+<tr><td>agent fini, à relire ce soir</td><td>1 : ranger</td><td>rien</td></tr>
+<tr><td>agent en pause pour la journée</td><td>2 : quitter</td><td><code>resume-agent</code></td></tr>
+<tr><td>projet en sommeil une semaine</td><td>3 : tuer</td><td>tape, sélecteur</td></tr>
+<tr><td>branche en attente de revue</td><td>3 : <code>worktree rm</code></td><td><code>worktree new</code></td></tr>
+<tr><td>trop de sessions au démarrage</td><td><code>--no-restore</code></td><td><code>resurrect</code></td></tr>
+</table>
+<p>Une règle simple résume la partie : <b>avant de fermer, s'assurer que la reconstruction est décrite</b>. Une note dit ce qui reste à faire ; une tape, un sélecteur ou une branche disent où ; et la conversation de l'agent, gardée par son harnais, dit comment on en est arrivé là.</p>

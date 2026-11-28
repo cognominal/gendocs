@@ -25,13 +25,16 @@ T = {
   'detail': 'Résumé détaillé', 'card': 'fiche', 'intro_in': 'Introduit dans',
   'origin': 'Origine', 'see': 'Voir', 'dossier': 'Dossier',
   'annex': 'Dossiers et annexe',
+  'matrices': 'Dossier : les matrices, du plan 2×2 au Transformer avec PyTorch',
   'transformer': 'Dossier : le Transformer, de l\'attention aux grands modèles de langage',
   'mcts': 'Dossier : la recherche arborescente Monte-Carlo (MCTS)',
   'renforcement': 'Dossier : l\'apprentissage par renforcement des LLM, du RLHF au RLVR',
   'attention': 'Dossier : attention efficace et cache KV',
   'alignement': 'Dossier : l\'alignement, des lois d\'Asimov au bouton d\'arrêt',
   'harnais': 'Dossier : les harnais, de la boucle d\'agent aux routeurs de modèles',
-  'short': {'transformer': 'Transformer', 'mcts': 'MCTS', 'renforcement': 'Renforcement', 'attention': 'Attention et cache KV', 'alignement': 'Alignement', 'harnais': 'Harnais'},
+  'tuios': 'Dossier : tuios au quotidien, ranger les sessions et mener les agents',
+  'pocock': 'Dossier : les skills de Matt Pocock dans tuios, de /grill-with-docs à /wayfinder',
+  'short': {'matrices': 'Matrices', 'transformer': 'Transformer', 'mcts': 'MCTS', 'renforcement': 'Renforcement', 'attention': 'Attention et cache KV', 'alignement': 'Alignement', 'harnais': 'Harnais', 'tuios': 'tuios', 'pocock': 'Skills Pocock'},
   'gloss_n': 'Glossaire ({n} termes)', 'gloss': 'Glossaire',
   'engloss_n': 'Lexique anglais-français ({n} termes)', 'engloss': 'Lexique anglais-français',
   'engloss_intro': 'Les termes anglais du glossaire, classés par ordre alphabétique. Chaque terme français '
@@ -57,13 +60,16 @@ T = {
   'detail': 'Подробное резюме', 'card': 'карточка', 'intro_in': 'Введено в',
   'origin': 'Происхождение', 'see': 'См.', 'dossier': 'Досье',
   'annex': 'Досье и приложение',
+  'matrices': 'Досье: матрицы, от плоскости 2×2 до Transformer на PyTorch',
   'transformer': 'Досье: Transformer, от внимания к большим языковым моделям',
   'mcts': 'Досье: поиск по дереву методом Монте-Карло (MCTS)',
   'renforcement': 'Досье: обучение с подкреплением для LLM, от RLHF до RLVR',
   'attention': 'Досье: эффективное внимание и KV-кэш',
   'alignement': 'Досье: согласование ИИ, от законов Азимова до кнопки выключения',
   'harnais': 'Досье: обвязки агентов, от агентного цикла до маршрутизаторов моделей',
-  'short': {'transformer': 'Transformer', 'mcts': 'MCTS', 'renforcement': 'Обучение с подкреплением', 'attention': 'Внимание и KV-кэш', 'alignement': 'Согласование', 'harnais': 'Обвязки'},
+  'tuios': 'Досье: tuios на каждый день, как убирать сессии и вести агентов',
+  'pocock': 'Досье: скиллы Мэтта Покока в tuios, от /grill-with-docs до /wayfinder',
+  'short': {'matrices': 'Матрицы', 'transformer': 'Transformer', 'mcts': 'MCTS', 'renforcement': 'Обучение с подкреплением', 'attention': 'Внимание и KV-кэш', 'alignement': 'Согласование', 'harnais': 'Обвязки', 'tuios': 'tuios', 'pocock': 'Скиллы Покока'},
   'gloss_n': 'Глоссарий ({n} терминов)', 'gloss': 'Глоссарий',
   'engloss_n': 'Англо-русский словарь ({n} терминов)', 'engloss': 'Англо-русский словарь',
   'engloss_intro': 'Английские термины глоссария в алфавитном порядке. Каждый русский термин '
@@ -82,7 +88,7 @@ T = {
  },
 }[LANG]
 
-DOSSIERS = ['transformer', 'mcts', 'renforcement', 'attention', 'alignement', 'harnais']
+DOSSIERS = ['matrices', 'transformer', 'mcts', 'renforcement', 'attention', 'alignement', 'harnais', 'tuios', 'pocock']
 # each dossier is chapters/<id>.html, or a folder chapters/<id>/ whose *.html parts are
 # concatenated in name order; anchor #<id>. Parts may open with <h3 class="part" id="...">,
 # which are listed under the dossier in the table of contents.
@@ -204,12 +210,15 @@ def short_title(e):
 
 AVAILABLE = set()  # dossiers actually built (filled in main)
 FICHE_DOSSIERS = {  # fiche number -> dossiers that develop its subject
+    'matrices': [3, 4, 5, 6, 9, 32, 36, 86],
     'transformer': [3, 6, 9, 10, 24, 32, 36, 37, 47, 53, 65, 86, 87, 88, 89, 91, 93, 96],
     'mcts': [8, 33, 59, 70, 73],
     'renforcement': [16, 27, 29, 33, 34, 44, 52, 55, 61, 69, 71, 72, 74, 75, 76, 80, 82],
     'attention': [9, 31, 32, 35, 45, 51, 87],
     'alignement': [2, 16, 17, 18, 19, 20, 27, 28, 29, 58, 74, 80, 82, 99, 101, 103, 104, 105, 106],
     'harnais': [44, 56, 57, 60, 64, 95, 107, 108, 109, 110, 111, 112, 113, 114, 115],
+    'tuios': [],
+    'pocock': [],
 }
 
 

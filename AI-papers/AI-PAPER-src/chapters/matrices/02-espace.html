@@ -1,0 +1,120 @@
+<h3 class="part" id="mx-2">II. Trois dimensions et au-delà</h3>
+
+<h4>2.1 Les matrices 3 × 3 : tourner dans l'espace</h4>
+<p>Tout ce qui précède se transpose à l'espace. Une transformation linéaire de l'espace est déterminée par les images des trois vecteurs de base <i>i</i>, <i>j</i>, <i>k</i>, rangées en trois colonnes : c'est une matrice 3 × 3, soit neuf nombres. Le produit d'une matrice par un vecteur reste une combinaison des colonnes, le produit de deux matrices reste la composée, et le déterminant mesure désormais un facteur de <i>volume</i>.</p>
+<p>Les rotations autour des trois axes s'écrivent en gardant fixe l'axe de rotation et en plaçant une rotation 2 × 2 dans les deux autres coordonnées :</p>
+<p class="formula">R<sub>x</sub>(θ) = <span class="mat"><span><i>1</i><i>0</i><i>0</i></span><span><i>0</i><i>cos θ</i><i>−sin θ</i></span><span><i>0</i><i>sin θ</i><i>cos θ</i></span></span> &nbsp; R<sub>y</sub>(θ) = <span class="mat"><span><i>cos θ</i><i>0</i><i>sin θ</i></span><span><i>0</i><i>1</i><i>0</i></span><span><i>−sin θ</i><i>0</i><i>cos θ</i></span></span> &nbsp; R<sub>z</sub>(θ) = <span class="mat"><span><i>cos θ</i><i>−sin θ</i><i>0</i></span><span><i>sin θ</i><i>cos θ</i><i>0</i></span><span><i>0</i><i>0</i><i>1</i></span></span></p>
+<p>Le signe du sinus dans R<sub>y</sub> paraît inversé ; il vient de l'ordre cyclique des axes (z vers x, et non x vers z). Toute rotation de l'espace, aussi compliquée soit-elle, a un axe fixe : c'est le théorème de rotation d'Euler (1775). Algébriquement, toute matrice de rotation 3 × 3 a la valeur propre 1, dont le vecteur propre est l'axe.</p>
+
+<h4>2.2 La non-commutativité devient visible</h4>
+<p>Dans le plan, deux rotations commutent toujours. Dans l'espace, ce n'est plus vrai, et l'expérience se fait avec un livre posé sur une table. Tournez-le d'un quart de tour autour d'un axe horizontal pointant vers vous, puis d'un quart de tour autour de l'axe vertical ; recommencez à partir de la même position en inversant l'ordre. Le livre ne finit pas dans la même position.</p>
+<p>Le calcul le confirme. Avec R<sub>x</sub> et R<sub>y</sub> d'angle 90°, suivons le vecteur <i>k</i>, qui pointe vers le haut (axe z) :</p>
+<figure class="fig">
+<svg viewBox="0 0 640 250" width="100%" role="img" aria-label="Deux rotations de 90° appliquées dans les deux ordres">
+<g>
+<path class="mx-ax" d="M111.6 58.8 L58.8 98.4 M40 75 H140 M90 115 V25"/><text class="mx-xs" x="52" y="108">x</text><text class="mx-xs" x="143" y="78">y</text><text class="mx-xs" x="94" y="26">z</text>
+<path class="mx-v" d="M90 75 L90 37" marker-end="url(#mx-ao)"/>
+<path class="mx-ax" d="M311.6 58.8 L258.8 98.4 M240 75 H340 M290 115 V25"/><text class="mx-xs" x="252" y="108">x</text><text class="mx-xs" x="343" y="78">y</text><text class="mx-xs" x="294" y="26">z</text>
+<path class="mx-v" d="M290 75 L252 75" marker-end="url(#mx-ao)"/>
+<path class="mx-ax" d="M511.6 58.8 L458.8 98.4 M440 75 H540 M490 115 V25"/><text class="mx-xs" x="452" y="108">x</text><text class="mx-xs" x="543" y="78">y</text><text class="mx-xs" x="494" y="26">z</text>
+<path class="mx-v" d="M490 75 L452 75" marker-end="url(#mx-ao)"/>
+<path class="mx-e" d="M150 60 L225 60" marker-end="url(#mx-ar)"/><text class="mx-s" x="187" y="52" text-anchor="middle">R<tspan baseline-shift="sub" font-size="7">x</tspan>(90°)</text>
+<path class="mx-e" d="M350 60 L425 60" marker-end="url(#mx-ar)"/><text class="mx-s" x="387" y="52" text-anchor="middle">R<tspan baseline-shift="sub" font-size="7">y</tspan>(90°)</text>
+<text class="mx-t" x="560" y="80">→ −y</text>
+</g>
+<g>
+<path class="mx-ax" d="M111.6 173.8 L58.8 213.4 M40 190 H140 M90 230 V140"/><text class="mx-xs" x="52" y="223">x</text><text class="mx-xs" x="143" y="193">y</text><text class="mx-xs" x="94" y="141">z</text>
+<path class="mx-v" d="M90 190 L90 152" marker-end="url(#mx-ao)"/>
+<path class="mx-ax" d="M311.6 173.8 L258.8 213.4 M240 190 H340 M290 230 V140"/><text class="mx-xs" x="252" y="223">x</text><text class="mx-xs" x="343" y="193">y</text><text class="mx-xs" x="294" y="141">z</text>
+<path class="mx-v" d="M290 190 L267.5 206.9" marker-end="url(#mx-ao)"/>
+<path class="mx-ax" d="M511.6 173.8 L458.8 213.4 M440 190 H540 M490 230 V140"/><text class="mx-xs" x="452" y="223">x</text><text class="mx-xs" x="543" y="193">y</text><text class="mx-xs" x="494" y="141">z</text>
+<path class="mx-v" d="M490 190 L467.5 206.9" marker-end="url(#mx-ao)"/>
+<path class="mx-e" d="M150 175 L225 175" marker-end="url(#mx-ar)"/><text class="mx-s" x="187" y="167" text-anchor="middle">R<tspan baseline-shift="sub" font-size="7">y</tspan>(90°)</text>
+<path class="mx-e" d="M350 175 L425 175" marker-end="url(#mx-ar)"/><text class="mx-s" x="387" y="167" text-anchor="middle">R<tspan baseline-shift="sub" font-size="7">x</tspan>(90°)</text>
+<text class="mx-t" x="560" y="195">→ +x</text>
+</g>
+<text class="mx-s" x="10" y="14">en haut : R<tspan baseline-shift="sub" font-size="7">y</tspan>R<tspan baseline-shift="sub" font-size="7">x</tspan>k (x d'abord)</text>
+<text class="mx-s" x="10" y="130">en bas : R<tspan baseline-shift="sub" font-size="7">x</tspan>R<tspan baseline-shift="sub" font-size="7">y</tspan>k (y d'abord)</text>
+</svg>
+<figcaption>Figure 2. Le vecteur <i>k</i> (vers le haut) subit deux quarts de tour dans les deux ordres possibles. En haut, R<sub>x</sub> le couche sur −y, puis R<sub>y</sub>, qui tourne autour de y, le laisse en place. En bas, R<sub>y</sub> l'amène sur +x, puis R<sub>x</sub>, qui tourne autour de x, le laisse en place. Les deux résultats diffèrent : R<sub>y</sub>R<sub>x</sub> ≠ R<sub>x</sub>R<sub>y</sub>.</figcaption>
+</figure>
+<p>La différence AB − BA s'appelle le <b>commutateur</b> de A et B ; elle est nulle exactement quand les deux matrices commutent. Quelques cas où elle l'est : deux matrices diagonales ; deux puissances d'une même matrice ; deux rotations autour du <i>même</i> axe ; plus généralement deux matrices diagonalisables qui ont les mêmes vecteurs propres. Toutes les autres paires, c'est-à-dire presque toutes, ne commutent pas.</p>
+<p>La non-commutativité des rotations a une longue histoire. En 1843, William Rowan Hamilton cherche à étendre les nombres complexes, qui décrivent les rotations du plan, aux rotations de l'espace. Il trouve les <b>quaternions</b> en renonçant à la commutativité : i² = j² = k² = ijk = −1, d'où ij = k mais ji = −k. Les quaternions sont restés l'outil standard des jeux vidéo, de la robotique et des engins spatiaux pour représenter une orientation, parce qu'ils évitent le « blocage de cardan » (<i>gimbal lock</i>) dont souffrent les trois angles d'Euler : avec ces angles, l'ordre dans lequel on applique les trois rotations fait partie de la définition, et certaines orientations perdent un degré de liberté.</p>
+<p>Pour les réseaux de neurones, la leçon est simple : une suite de couches est une composée, et changer l'ordre de deux couches change la fonction. Les dimensions des matrices empêchent d'ailleurs souvent de les permuter.</p>
+
+<h4>2.3 Coordonnées homogènes : la translation devient une matrice</h4>
+<p>Une translation, qui déplace tout le plan de (t<sub>x</sub>, t<sub>y</sub>), n'est pas linéaire : elle déplace l'origine, alors qu'une matrice la laisse toujours fixe. On la combine pourtant constamment avec des rotations, en infographie comme en robotique. L'astuce des <b>coordonnées homogènes</b>, venue de la géométrie projective de August Möbius (1827), consiste à ajouter une troisième coordonnée toujours égale à 1. Le point (x, y) devient (x, y, 1), et la translation devient une matrice 3 × 3 :</p>
+<p class="formula"><span class="mat"><span><i>1</i><i>0</i><i>t<sub>x</sub></i></span><span><i>0</i><i>1</i><i>t<sub>y</sub></i></span><span><i>0</i><i>0</i><i>1</i></span></span> <span class="mat"><span><i>x</i></span><span><i>y</i></span><span><i>1</i></span></span> = <span class="mat"><span><i>x + t<sub>x</sub></i></span><span><i>y + t<sub>y</sub></i></span><span><i>1</i></span></span></p>
+<p>Ces matrices de transformations <b>affines</b> (linéaire suivie d'une translation) se composent par simple produit et, comme les autres, ne commutent pas : tourner de 90° puis translater de (2, 0) envoie le point (1, 0) en (2, 1), alors que translater puis tourner l'envoie en (0, 3). En trois dimensions on passe à des matrices 4 × 4, auxquelles une division finale par la quatrième coordonnée ajoute la <b>projection perspective</b> : les objets lointains rapetissent.</p>
+<p>Toute l'infographie 3D repose sur ces matrices 4 × 4, appliquées à des millions de sommets par image. C'est pour multiplier très vite des vecteurs par des matrices que les cartes graphiques (GPU) ont été conçues dans les années 1990 et 2000. En 2012, AlexNet (<a href="#p5">fiche 5</a>) est entraîné sur deux cartes de jeu NVIDIA GTX 580 : le matériel du jeu vidéo devient celui de l'apprentissage profond, parce que les deux domaines ont besoin de la même opération.</p>
+<p>Le même procédé se cache dans chaque couche de réseau de neurones. Une couche calcule y = Wx + b, une application affine ; en ajoutant à x une coordonnée constante égale à 1, le biais b devient une colonne supplémentaire de W et la couche redevient un simple produit matriciel.</p>
+
+<h4>2.4 Longueurs et angles : produit scalaire et matrices orthogonales</h4>
+<p>Le <b>produit scalaire</b> de deux vecteurs u = (u<sub>1</sub>, …, u<sub>n</sub>) et v = (v<sub>1</sub>, …, v<sub>n</sub>) est la somme u·v = u<sub>1</sub>v<sub>1</sub> + … + u<sub>n</sub>v<sub>n</sub>. Il contient toute la géométrie euclidienne : la longueur, ou <b>norme</b>, est ‖u‖ = √(u·u), et l'angle θ entre deux vecteurs vérifie u·v = ‖u‖ ‖v‖ cos θ. Deux vecteurs sont orthogonaux quand leur produit scalaire est nul. Le rapport u·v / (‖u‖ ‖v‖), appelé <b>similarité cosinus</b>, vaut 1 pour deux vecteurs de même direction, 0 pour deux vecteurs orthogonaux et −1 pour deux vecteurs opposés. C'est la mesure standard de proximité entre plongements : word2vec (<a href="#p6">fiche 6</a>) l'utilise pour montrer que roi − homme + femme tombe près de reine.</p>
+<p>La <b>transposée</b> Aᵀ d'une matrice échange lignes et colonnes : le coefficient (i, j) de Aᵀ est le coefficient (j, i) de A. Elle permet d'écrire le produit scalaire comme un produit matriciel, u·v = uᵀv (une ligne fois une colonne), et elle obéit à la règle (AB)ᵀ = BᵀAᵀ, qui inverse l'ordre comme l'inverse.</p>
+<p>Une matrice Q est <b>orthogonale</b> si QᵀQ = I, c'est-à-dire si ses colonnes sont de norme 1 et deux à deux orthogonales. Son inverse est alors sa transposée, qui ne coûte rien à calculer. Les matrices orthogonales conservent les longueurs et les angles : ce sont exactement les rotations (déterminant 1) et les réflexions combinées à des rotations (déterminant −1). On les retrouvera dans la décomposition en valeurs singulières, dans RoPE, et dans l'optimiseur Muon, qui « orthogonalise » chaque mise à jour de poids (dossier Transformer, section 7.2).</p>
+
+<h4>2.5 Matrices rectangulaires : changer de dimension</h4>
+<p>Une matrice n'est pas forcément carrée. Une matrice de m lignes et n colonnes, dite m × n, envoie un vecteur de dimension n sur un vecteur de dimension m : ses n colonnes sont les images des n vecteurs de base, et chacune a m coordonnées. Une matrice 2 × 3 projette l'espace sur un plan (c'est ce que fait une caméra, en simplifiant) ; une matrice 3 × 2 plonge le plan dans l'espace, comme une feuille de papier posée en biais.</p>
+<p>Le rang d'une matrice m × n ne peut pas dépasser le plus petit de m et n. Une matrice 2 × 3 écrase donc forcément au moins une direction de l'espace (son noyau contient au moins une droite) ; une matrice 3 × 2 n'atteint jamais tout l'espace (son image est au plus un plan).</p>
+<p>Dans un Transformer, presque toutes les matrices sont rectangulaires. Dans Llama 3 8B, la couche qui « élargit » le vecteur de chaque jeton dans le perceptron du bloc est une matrice 14 336 × 4 096 ; celle qui le ramène à sa taille, une 4 096 × 14 336 ; la tête de sortie, une 128 256 × 4 096 qui donne un score à chacun des 128 256 jetons du vocabulaire.</p>
+
+<h4>2.6 Le produit en général : dimensions, coût et parenthèses</h4>
+<p>On ne peut multiplier A (m × n) par B (n' × p) que si n = n' : le nombre de colonnes de A, c'est-à-dire la dimension d'entrée de A, doit être égal au nombre de lignes de B, sa dimension de sortie. Le résultat est m × p. La règle mnémotechnique : les dimensions intérieures se touchent et disparaissent, (m × <b>n</b>)(<b>n</b> × p) = m × p. Presque toutes les erreurs dans un programme PyTorch débutant sont des violations de cette règle, que la bibliothèque signale par un message du type <code>mat1 and mat2 shapes cannot be multiplied (5x3 and 4x2)</code>.</p>
+<p>Chacun des m·p coefficients du produit demande n multiplications et n additions. Le coût total est donc d'environ <b>2mnp opérations</b> en virgule flottante (FLOP). Deux matrices carrées 4 096 × 4 096 se multiplient en 2 × 4 096³ ≈ 137 milliards d'opérations.</p>
+<p>L'associativité garantit que (AB)x = A(Bx), mais le coût diffère énormément. Si A et B sont n × n et x un vecteur, calculer d'abord AB coûte 2n³, puis le produit par x 2n² ; calculer d'abord Bx puis A(Bx) coûte 2n² + 2n². Pour n = 4 096, c'est 137 milliards d'opérations contre 67 millions, un facteur 2 000. Choisir le bon parenthésage d'une chaîne de produits est un problème classique d'optimisation (programmation dynamique) ; les compilateurs d'<code>einsum</code> le résolvent automatiquement. On retrouvera cette idée dans LoRA : multiplier x par une matrice de rang faible écrite BA coûte bien moins cher si l'on calcule B(Ax) que (BA)x.</p>
+<p>Peut-on faire mieux que n³ ? En 1969, Volker Strassen montre qu'on peut multiplier deux matrices 2 × 2 avec 7 multiplications au lieu de 8, et que, appliquée récursivement à des blocs, cette astuce donne un algorithme en n<sup>2,81</sup>. Les meilleurs exposants théoriques sont descendus sous 2,372, mais ces algorithmes ne sont pas utilisés en pratique : leurs constantes sont énormes et ils sont moins stables numériquement. En 2022, AlphaTensor (DeepMind) a utilisé l'apprentissage par renforcement pour découvrir de nouveaux algorithmes de ce type, par exemple 47 multiplications au lieu de 49 pour deux matrices 4 × 4 en arithmétique modulo 2. Les GPU, eux, exécutent l'algorithme naïf, mais extrêmement bien organisé (partie VII).</p>
+
+<p>L'astuce de Strassen tient en sept produits, qu'on peut vérifier sur ordinateur. Pour A = [a b ; c d] et B = [e f ; g h] :</p>
+<pre class="code">def strassen(A, B):
+    (a, b), (c, d) = A
+    (e, f), (g, h) = B
+    m1 = (a + d) * (e + h); m2 = (c + d) * e; m3 = a * (f - h); m4 = d * (g - e)
+    m5 = (a + b) * h; m6 = (c - a) * (e + f); m7 = (b - d) * (g + h)
+    return torch.stack([torch.stack([m1 + m4 - m5 + m7, m3 + m5]),
+                        torch.stack([m2 + m4, m1 - m2 + m3 + m6])])
+torch.manual_seed(0)
+A, B = torch.randn(2, 2), torch.randn(2, 2)
+print(torch.allclose(strassen(A, B), A @ B, atol=1e-6))</pre>
+<div class="mx-out">True</div>
+<p>On échange une multiplication contre dix-huit additions, ce qui n'a aucun intérêt pour des nombres. Mais si a, …, h sont eux-mêmes des blocs de matrices, une multiplication de blocs coûte beaucoup plus cher qu'une addition, et l'économie d'un produit sur huit, répétée à chaque niveau de la récursion, donne l'exposant log<sub>2</sub> 7 ≈ 2,807. Le fait que la formule fonctionne pour des blocs, qui ne commutent pas, est essentiel : Strassen n'utilise jamais ab = ba.</p>
+<h4>2.7 Quatre façons de lire un produit</h4>
+<p>Le produit C = AB se lit de quatre façons équivalentes, chacune utile dans un contexte différent.</p>
+<figure class="fig">
+<svg viewBox="0 0 640 200" width="100%" role="img" aria-label="Produit matriciel : ligne de A fois colonne de B">
+<g class="mx-gd">
+<rect x="60" y="110" width="72" height="54" fill="#fff" stroke="#888"/>
+<rect x="150" y="20" width="54" height="72" fill="#fff" stroke="#888"/>
+<rect x="150" y="110" width="54" height="54" fill="#fff" stroke="#888"/>
+</g>
+<rect x="60" y="128" width="72" height="18" class="mx-rd"/>
+<rect x="168" y="20" width="18" height="72" class="mx-bl"/>
+<rect x="168" y="128" width="18" height="18" class="mx-hl"/>
+<path class="mx-gd" d="M78 110 V164 M96 110 V164 M114 110 V164 M60 128 H132 M60 146 H132"/>
+<path class="mx-gd" d="M168 20 V92 M186 20 V92 M150 38 H204 M150 56 H204 M150 74 H204"/>
+<path class="mx-gd" d="M168 110 V164 M186 110 V164 M150 128 H204 M150 146 H204"/>
+<text class="mx-s" x="96" y="180" text-anchor="middle">A (3 × 4)</text>
+<text class="mx-s" x="232" y="60">B (4 × 3)</text>
+<text class="mx-s" x="177" y="180" text-anchor="middle">C = AB (3 × 3)</text>
+<text class="mx-t" x="280" y="40">1. coefficient : c<tspan baseline-shift="sub" font-size="7">ij</tspan> = ligne i de A · colonne j de B</text>
+<text class="mx-t" x="280" y="72">2. colonnes : colonne j de C = A × (colonne j de B)</text>
+<text class="mx-t" x="280" y="104">3. lignes : ligne i de C = (ligne i de A) × B</text>
+<text class="mx-t" x="280" y="136">4. somme de produits extérieurs :</text>
+<text class="mx-m" x="300" y="156">C = Σ<tspan baseline-shift="sub" font-size="7">k</tspan> (colonne k de A)(ligne k de B)</text>
+<text class="mx-xs" x="300" y="174">chaque terme est une matrice 3 × 3 de rang 1</text>
+</svg>
+<figcaption>Figure 3. Le coefficient c<sub>22</sub> (jaune) est le produit scalaire de la ligne 2 de A (rouge) et de la colonne 2 de B (bleu) : 4 multiplications, autant que la dimension commune.</figcaption>
+</figure>
+<ul>
+<li><b>Coefficient par coefficient</b> (produits scalaires) : c'est la définition et la façon dont on calcule à la main. Dans l'attention, la matrice des scores QKᵀ se lit ainsi : son coefficient (i, j) est le produit scalaire de la requête i et de la clé j (section 6.3).</li>
+<li><b>Par colonnes</b> : chaque colonne de C est la transformation par A d'une colonne de B. Appliquer A à un lot de vecteurs rangés en colonnes revient à un seul produit matriciel ; c'est la convention des mathématiciens, qui écrivent les vecteurs en colonnes.</li>
+<li><b>Par lignes</b> : chaque ligne de C est une ligne de A transformée par B. C'est la convention de PyTorch et de presque tout le code d'apprentissage profond : les vecteurs sont des <i>lignes</i>, un lot de vecteurs est une matrice dont chaque ligne est un exemple, et une couche calcule X @ W. Il suffit de transposer pour passer d'une convention à l'autre, car (WX)ᵀ = XᵀWᵀ ; c'est pour cela que <code>nn.Linear</code> stocke sa matrice « à l'envers » (section 5.1).</li>
+<li><b>Somme de produits extérieurs</b> : le produit d'une colonne u par une ligne vᵀ, appelé <b>produit extérieur</b> uvᵀ, est une matrice dont toutes les lignes sont proportionnelles : elle est de rang 1. Le produit AB est la somme de n telles matrices, une par valeur de l'indice commun k. Cette lecture explique le rang (un produit dont la dimension intérieure est r a un rang au plus r), la décomposition en valeurs singulières (section 3.3), LoRA (section 7.4), et la façon dont les GPU découpent un grand produit en tuiles accumulées (section 7.2).</li>
+</ul>
+<div class="box"><div class="box-t">Ce qu'il faut retenir de la partie II</div>
+<ul>
+<li>En dimension 3, même les rotations ne commutent plus : l'ordre des transformations fait partie de leur définition.</li>
+<li>Les coordonnées homogènes transforment une application affine en produit matriciel ; c'est le cas du biais d'une couche.</li>
+<li>Un produit (m × n)(n × p) coûte 2mnp opérations ; le parenthésage d'une chaîne de produits peut changer ce coût de plusieurs ordres de grandeur.</li>
+<li>PyTorch range les vecteurs en lignes : une couche s'écrit X @ W.</li>
+</ul></div>

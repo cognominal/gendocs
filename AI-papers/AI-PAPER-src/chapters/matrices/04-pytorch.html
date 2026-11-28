@@ -1,0 +1,146 @@
+<h3 class="part" id="mx-4">IV. PyTorch : des matrices aux tenseurs</h3>
+
+<h4>4.1 D'où vient PyTorch</h4>
+<p>Les bibliothèques de calcul matriciel sont plus anciennes que l'informatique personnelle. BLAS (<i>Basic Linear Algebra Subprograms</i>, 1979) fixe une interface standard pour les opérations de base, dont la fameuse <code>GEMM</code> (<i>general matrix multiply</i>), C ← αAB + βC. LAPACK (1992) construit dessus les factorisations et les décompositions. Cleve Moler écrit MATLAB à la fin des années 1970 pour que ses étudiants puissent utiliser ces routines sans écrire de Fortran ; NumPy (2006, héritier de Numeric, 1995) apporte la même chose à Python. Aujourd'hui encore, chaque produit matriciel de PyTorch sur processeur finit dans une implémentation de BLAS (Intel MKL, OpenBLAS), et chaque produit sur GPU NVIDIA dans cuBLAS ou un noyau équivalent.</p>
+<p>L'apprentissage profond ajoute deux exigences : calculer sur GPU et dériver automatiquement. Torch, bibliothèque en langage Lua créée en 2002 par Ronan Collobert, Samy Bengio et Johnny Mariéthoz, puis reprise par Facebook, DeepMind et Twitter, sert de base à de nombreux travaux du début des années 2010. Theano (Montréal, 2007) et TensorFlow (Google, 2015) adoptent un modèle où l'on décrit d'abord un graphe de calcul, compilé puis exécuté. PyTorch, publié par Facebook AI Research en janvier 2017 (Adam Paszke, Sam Gross, Soumith Chintala et Gregory Chanan, article de référence en 2019), reprend le moteur de Torch mais en Python, et en mode <b>impératif</b> : chaque ligne s'exécute immédiatement, comme du NumPy, et le graphe nécessaire au calcul des dérivées est construit au vol. Ce choix rend le débogage aussi simple qu'un <code>print</code>. En quelques années, PyTorch devient l'outil dominant de la recherche ; il est confié à la PyTorch Foundation (Linux Foundation) en 2022, et sa version 2.0 (2023) ajoute un compilateur, <code>torch.compile</code>, qui regagne les performances d'un graphe sans perdre le style impératif.</p>
+
+<h4>4.2 Un tenseur : forme, type, appareil</h4>
+<p>L'objet central de PyTorch est le <b>tenseur</b> (<code>torch.Tensor</code>), un tableau de nombres à un nombre quelconque de dimensions, appelées <b>axes</b>. Un scalaire est un tenseur à 0 axe, un vecteur à 1 axe, une matrice à 2 axes. Un lot d'images en couleur a 4 axes (lot, canal, hauteur, largeur) ; les activations d'un Transformer en ont 3 (lot, position, dimension), et 4 à l'intérieur de l'attention (lot, tête, position, dimension de tête). Le mot vient de la physique, où un tenseur désigne un objet géométrique qui se transforme d'une manière précise quand on change de repère ; en apprentissage profond, il veut simplement dire « tableau multidimensionnel ».</p>
+<p>Tout tenseur a trois attributs à connaître :</p>
+<ul>
+<li>sa <b>forme</b> (<code>shape</code>), la liste des longueurs de ses axes ;</li>
+<li>son <b>type</b> (<code>dtype</code>), le format des nombres : <code>float32</code> par défaut, <code>bfloat16</code> pour l'entraînement des grands modèles, <code>int64</code> pour les identifiants de jetons ;</li>
+<li>son <b>appareil</b> (<code>device</code>), la mémoire où il réside : <code>cpu</code>, <code>cuda</code> (GPU NVIDIA ou AMD via ROCm) ou <code>mps</code> (puces Apple).</li>
+</ul>
+<p>Deux tenseurs qui interagissent doivent être sur le même appareil, et la plupart des opérations exigent le même type. Déplacer un tenseur se fait par <code>x.to('cuda')</code> ; c'est une copie à travers le bus PCIe, coûteuse, qu'on évite dans les boucles.</p>
+
+<h4>4.3 Le plan en code</h4>
+<p>Les exemples des parties I et II s'écrivent directement. L'opérateur <code>@</code> (introduit dans Python 3.5 en 2015 précisément pour la multiplication matricielle, PEP 465) appelle <code>torch.matmul</code> :</p>
+<pre class="code">A = torch.tensor([[2., 1.],
+                  [1., 3.]])
+print(A.shape, A.dtype, A.device)
+x = torch.tensor([1., 2.])
+print(A @ x)</pre>
+<div class="mx-out">torch.Size([2, 2]) torch.float32 cpu
+tensor([4., 7.])</div>
+<p>La non-commutativité de la section 1.5, avec la rotation de 90° et le cisaillement, puis la commutativité des rotations du plan :</p>
+<pre class="code">R = torch.tensor([[0., -1.],
+                  [1.,  0.]])      # rotation de 90°
+C = torch.tensor([[1., 1.],
+                  [0., 1.]])      # cisaillement
+print(R @ C)
+print(C @ R)
+print(torch.equal(R @ C, C @ R))
+print(torch.linalg.det(R), torch.linalg.det(C))
+def rot(theta):
+    c, s = math.cos(theta), math.sin(theta)
+    return torch.tensor([[c, -s], [s, c]])
+print(torch.allclose(rot(0.3) @ rot(0.5), rot(0.5) @ rot(0.3)))</pre>
+<div class="mx-out">tensor([[ 0., -1.],
+        [ 1.,  1.]])
+tensor([[ 1., -1.],
+        [ 1.,  0.]])
+False
+tensor(1.) tensor(1.)
+True</div>
+<p>On compare les nombres à virgule flottante avec <code>torch.allclose</code>, qui tolère une petite différence relative, et non avec <code>==</code> : rot(0,3)·rot(0,5) et rot(0,5)·rot(0,3) sont mathématiquement égales, mais les arrondis peuvent différer au dernier chiffre. Les deux rotations de l'espace de la figure 2, puis la translation en coordonnées homogènes de la section 2.3 :</p>
+<pre class="code">Rx = torch.tensor([[1., 0., 0.], [0., 0., -1.], [0., 1., 0.]])   # 90° autour de x
+Ry = torch.tensor([[0., 0., 1.], [0., 1., 0.], [-1., 0., 0.]])   # 90° autour de y
+z = torch.tensor([0., 0., 1.])
+print(Ry @ Rx @ z)
+print(Rx @ Ry @ z)
+
+def translation(tx, ty):
+    return torch.tensor([[1., 0., tx], [0., 1., ty], [0., 0., 1.]])
+R3 = torch.tensor([[0., -1., 0.], [1., 0., 0.], [0., 0., 1.]])
+p = torch.tensor([1., 0., 1.])
+print(translation(2, 0) @ R3 @ p)     # tourner, puis translater
+print(R3 @ translation(2, 0) @ p)     # translater, puis tourner</pre>
+<div class="mx-out">tensor([ 0., -1.,  0.])
+tensor([1., 0., 0.])
+tensor([2., 1., 1.])
+tensor([0., 3., 1.])</div>
+<p>Enfin les valeurs propres de la section 1.7. La fonction <code>eigh</code> est réservée aux matrices symétriques (le h vient de « hermitienne », l'équivalent complexe) : elle est plus rapide et plus stable, et garantit des valeurs propres réelles, rangées par ordre croissant, et des vecteurs propres orthogonaux. Pour la rotation, il faut la fonction générale <code>eigvals</code>, qui rend des nombres complexes :</p>
+<pre class="code">S = torch.tensor([[2., 1.], [1., 2.]])
+vals, vecs = torch.linalg.eigh(S)
+print(vals)
+print(vecs)
+print(torch.linalg.eigvals(R))</pre>
+<div class="mx-out">tensor([1., 3.])
+tensor([[-0.7071,  0.7071],
+        [ 0.7071,  0.7071]])
+tensor([0.+1.j, 0.-1.j])</div>
+<p>Les vecteurs propres sont les deux diagonales, normalisées (1/√2 ≈ 0,7071) ; leur signe est arbitraire.</p>
+
+<h4>4.4 Sous le capot : mémoire, pas et vues</h4>
+<p>La mémoire d'un ordinateur est une suite linéaire d'octets ; une matrice doit donc y être « aplatie ». PyTorch, comme le C et NumPy, range les coefficients <b>ligne par ligne</b> (ordre dit <i>row-major</i>), là où Fortran et MATLAB les rangent colonne par colonne. Pour retrouver un coefficient, un tenseur garde, pour chaque axe, un <b>pas</b> (<code>stride</code>) : le nombre de cases dont il faut avancer en mémoire pour passer à l'indice suivant sur cet axe.</p>
+<pre class="code">M = torch.arange(6.).reshape(2, 3)
+print(M)
+print(M.stride())
+T = M.T
+print(T.stride(), T.is_contiguous())
+print(T.data_ptr() == M.data_ptr())
+print(T.contiguous().stride())</pre>
+<div class="mx-out">tensor([[0., 1., 2.],
+        [3., 4., 5.]])
+(3, 1)
+(1, 3) False
+True
+(2, 1)</div>
+<p>Pour M, passer à la ligne suivante fait avancer de 3 cases, passer à la colonne suivante d'une case. La transposée <code>M.T</code> ne copie rien : c'est une <b>vue</b> sur la même mémoire (même <code>data_ptr</code>), avec les pas échangés. Transposer coûte donc zéro opération, quelle que soit la taille. Il en va de même de <code>view</code>, <code>reshape</code> (quand c'est possible), du découpage par tranches <code>x[:, 2:5]</code> et de <code>expand</code>.</p>
+<p>La contrepartie est qu'une vue transposée n'est plus <b>contiguë</b> : ses éléments ne sont plus rangés dans l'ordre où on les parcourt. Certaines opérations l'exigent, et <code>view</code> échoue alors avec un message invitant à appeler <code>.contiguous()</code>, qui fait une vraie copie. Le découpage des têtes d'attention (section 6.5) utilise précisément ces mécanismes : un <code>view</code> pour découper la dernière dimension, un <code>transpose</code> pour amener l'axe des têtes en avant, sans déplacer un seul octet. Les accès mémoire contigus sont aussi beaucoup plus rapides ; le GPU lit la mémoire par blocs de 32 à 128 octets, et un tenseur mal rangé gaspille l'essentiel de la bande passante.</p>
+
+<h4>4.5 Diffusion, lots et einsum</h4>
+<p>La <b>diffusion</b> (en anglais <i>broadcasting</i>, règle héritée de NumPy) permet de combiner des tenseurs de formes différentes sans les recopier. Les formes sont alignées par la droite ; deux axes sont compatibles s'ils ont la même longueur ou si l'un d'eux vaut 1, auquel cas il est virtuellement répété. Un axe manquant à gauche compte comme 1.</p>
+<pre class="code">torch.manual_seed(0)
+X = torch.randn(4, 3)
+mu = X.mean(dim=0)          # forme (3,)
+Xc = X - mu                 # (4, 3) - (3,) : mu est retranché de chaque ligne
+print(Xc.mean(dim=0))
+col = torch.tensor([[1.], [2.]])        # (2, 1)
+row = torch.tensor([10., 20., 30.])     # (3,)
+print(col + row)                        # (2, 3)</pre>
+<div class="mx-out">tensor([-4.4703e-08, -1.4901e-08,  0.0000e+00])
+tensor([[11., 21., 31.],
+        [12., 22., 32.]])</div>
+<p>La moyenne n'est pas exactement nulle mais de l'ordre de 10<sup>−8</sup> : c'est l'arrondi en <code>float32</code>. La diffusion est la source d'un bug classique : additionner un tenseur de forme (n,) à un tenseur de forme (n, 1) ne produit pas d'erreur mais une matrice n × n. Vérifier les formes est un réflexe à prendre.</p>
+<p>La même règle s'applique au produit matriciel : <code>@</code> traite les deux derniers axes comme des matrices et tous les axes précédents comme des axes de <b>lot</b>, diffusés entre eux. Un produit de tenseurs (8, 5, 3) et (8, 3, 4) effectue huit produits 5 × 3 par 3 × 4 en un seul appel ; un produit (8, 5, 3) par (3, 4) applique la même matrice aux huit matrices du lot. C'est exactement ce que fait une couche de réseau appliquée à un lot de séquences.</p>
+<p>La fonction <code>torch.einsum</code>, d'après la convention de sommation d'Einstein (1916), décrit un produit par les noms de ses indices : dans <code>'bij,bjk->bik'</code>, l'indice j apparaît dans les deux entrées mais pas dans la sortie, il est donc sommé. On écrit ainsi n'importe quelle contraction de tenseurs sans se demander quels axes transposer.</p>
+<pre class="code">A = torch.randn(8, 5, 3)
+B = torch.randn(8, 3, 4)
+C = A @ B
+print(C.shape)
+print(torch.allclose(C, torch.einsum('bij,bjk->bik', A, B)))
+W = torch.randn(3, 4)
+print((A @ W).shape)</pre>
+<div class="mx-out">torch.Size([8, 5, 4])
+True
+torch.Size([8, 5, 4])</div>
+<p>Les scores d'attention d'un lot de séquences à plusieurs têtes s'écrivent <code>einsum('bhqd,bhkd->bhqk', Q, K)</code> : pour chaque exemple b, chaque tête h, chaque requête q et chaque clé k, on somme sur la dimension d.</p>
+
+<h4>4.6 Précision : float32, float16, bfloat16</h4>
+<p>Un nombre en virgule flottante est stocké sous la forme signe × mantisse × 2<sup>exposant</sup>. La norme IEEE 754 (1985) définit le <code>float32</code> : 1 bit de signe, 8 bits d'exposant, 23 bits de mantisse. L'exposant fixe l'étendue des nombres représentables, la mantisse leur précision relative. Les grands modèles s'entraînent en 16 bits ou moins pour deux raisons : on stocke deux fois plus de nombres dans la même mémoire, et les unités matricielles des GPU vont deux à quatre fois plus vite en précision réduite.</p>
+<table class="chap-table">
+<tr><th>Format</th><th>Exposant</th><th>Mantisse</th><th>Écart après 1</th><th>Maximum</th></tr>
+<tr><td>float32</td><td>8 bits</td><td>23 bits</td><td>1,2 × 10<sup>−7</sup></td><td>3,4 × 10<sup>38</sup></td></tr>
+<tr><td>float16</td><td>5 bits</td><td>10 bits</td><td>9,8 × 10<sup>−4</sup></td><td>65 504</td></tr>
+<tr><td>bfloat16</td><td>8 bits</td><td>7 bits</td><td>7,8 × 10<sup>−3</sup></td><td>3,4 × 10<sup>38</sup></td></tr>
+</table>
+<pre class="code">for dt in [torch.float32, torch.float16, torch.bfloat16]:
+    fi = torch.finfo(dt)
+    print(dt, fi.eps, fi.max)
+print(torch.tensor(1.001, dtype=torch.bfloat16))
+print(torch.tensor(1.001, dtype=torch.float16))</pre>
+<div class="mx-out">torch.float32 1.1920928955078125e-07 3.4028234663852886e+38
+torch.float16 0.0009765625 65504.0
+torch.bfloat16 0.0078125 3.3895313892515355e+38
+tensor(1., dtype=torch.bfloat16)
+tensor(1.0010, dtype=torch.float16)</div>
+<p>Le <code>float16</code> est précis mais son étendue est faible : au-delà de 65 504, il déborde, et les petits gradients tombent à zéro. Le <b>bfloat16</b> (« brain float », conçu par Google Brain pour ses TPU vers 2018) fait le choix inverse : il garde les 8 bits d'exposant du <code>float32</code>, donc la même étendue, et sacrifie la précision. Avec 7 bits de mantisse, il ne distingue pas 1,001 de 1. Pour un réseau de neurones, c'est un bon compromis : les poids et activations tolèrent une erreur relative de l'ordre du pour cent, mais pas les débordements. En pratique, l'entraînement en <b>précision mixte</b> stocke une copie maîtresse des poids en <code>float32</code>, effectue les produits matriciels en <code>bfloat16</code>, et <b>accumule les sommes en float32</b> à l'intérieur de chaque produit : sans cette accumulation précise, la somme de 4 096 termes de 7 bits perdrait tout sens. DeepSeek-V3 (<a href="#p32">fiche 32</a>) est allé jusqu'à des produits en <a href="#g-fp8-fp4">FP8</a> (8 bits au total), avec une mise à l'échelle par blocs pour compenser la très faible étendue.</p>
+<div class="box"><div class="box-t">Ce qu'il faut retenir de la partie IV</div>
+<ul>
+<li>Un tenseur a une forme, un type et un appareil ; la plupart des erreurs viennent d'une incompatibilité de l'un des trois.</li>
+<li>Transposer, découper, redimensionner sont des vues gratuites, qui changent les pas sans copier la mémoire.</li>
+<li>La diffusion aligne les formes par la droite ; <code>@</code> traite les axes de tête comme un lot.</li>
+<li>Le bfloat16 garde l'étendue du float32 et sacrifie la précision ; les sommes restent accumulées en float32.</li>
+</ul></div>
