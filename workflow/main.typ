@@ -364,6 +364,21 @@ tuios-workspace-dev [--harness H] [--shell S] [--no-attach] [BRANCH]
   From the desktop, an attached client switches, or Ghostty opens on it.
   `--no-attach` leaves it detached (useful for agents and tests).
 
+== With #kbd("SUPER+N")
+
+A key binding cannot pass an argument, so the launcher asks instead:
+
++ *Repo.* SUPER+N starts outside any repo, so the launcher uses the repos
+  tuios knows (the folders of your panes, and the repos of your worktree
+  sessions). With one, it uses it. With several, a "Choose a repo" menu
+  opens. With none, it stops: open a pane in the repo first.
++ *Branch.* An input box, "Worktree name (REPO)", asks for it. Type the
+  name and press #kbd("ENTER"). #kbd("ESC") cancels.
++ The session opens on its four workspaces.
+
+To skip both questions, run it in a pane inside the repo and give the
+branch: `tuios-workspace-dev BRANCH`.
+
 Examples:
 
 ```sh
