@@ -144,9 +144,11 @@ of `omarchy-*` commands. I keep its defaults and override a few keys in
 
 == How it connects
 
-- Hyprland launches scripts from `~/bin` directly, so a script with a
-  `--help` and no terminal needs (like `tuios-workspace-dev`, which prompts
-  with `omarchy-menu-input`) can be bound to a key.
+- A script that needs no terminal (like `tuios-workspace-dev`, which
+  prompts with `omarchy-menu-input`) can be bound to a key. Hyprland's
+  `PATH` lacks `~/bin`, so name it by full path:
+  `os.getenv("HOME") .. "/bin/NAME"`. A script run from a key has no
+  visible stderr; `tuios-workspace-dev` reports errors with `notify-send`.
 - The Omarchy skills (`omarchy`, `omarchy-computer`, ...) let agents change
   the desktop for me, and the `omarchy` skill is required before editing
   anything in `~/.config/hypr`.
