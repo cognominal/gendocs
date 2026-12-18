@@ -1,0 +1,5 @@
+Script started on 2026-12-02 19:30:01+01:00 [COMMAND="printf "hello\n"; sleep 0.3; printf "\e[32mgreen\e[0m\n"" <not executed on terminal>]
+hello
+[32mgreen[0m
+
+Script done on 2026-12-02 19:30:02+01:00 [COMMAND_EXIT_CODE="0"]

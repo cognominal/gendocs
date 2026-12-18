@@ -1,0 +1,11 @@
+bash-5.3$ echo héllo → wörld; echo a long line that wraps
+past the edge of the pane ok
+héllo → wörld
+a long line that wraps past the edge of the pane ok
+bash-5.3$
+
+
+
+
+
+

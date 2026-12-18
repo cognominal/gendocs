@@ -1,0 +1,4 @@
+{"version":3,"term":{"cols":80,"rows":24},"timestamp":1796236202,"command":"printf \"hi\\n\"; sleep 0.3; printf \"\\e[1mbold\\e[0m\\n\"","env":{"SHELL":"/usr/bin/zsh"}}
+[0.006, "o", "hi\r\n"]
+[0.303, "o", "\u001b[1mbold\u001b[0m\r\n"]
+[0.000, "x", "0"]

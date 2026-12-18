@@ -1,0 +1,3 @@
+Script started on 2026-12-02 19:30:02+01:00 [COMMAND="printf "caf\xc3\xa9\n"; sleep 0.5; printf "done\n"" <not executed on terminal>]
+
+Script done on 2026-12-02 19:30:02+01:00 [COMMAND_EXIT_CODE="0"]

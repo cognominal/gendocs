@@ -1,0 +1,39 @@
+[  1%] Stamping build identity (git describe + date)
+[  2%] Built target cnp_extract
+[  4%] Built target rakupp_ucd_names
+[  5%] Built target rakupp_ucd_coll
+[ 10%] Built target rakupp_ucd_props
+[ 10%] Built target rakupp_build_info
+[ 19%] Built target rakupp_parse
+[ 23%] Built target rakupp_stubs
+[ 23%] Built target rakupp_embed_tools
+[ 24%] Building CXX object CMakeFiles/rakupp_rt.dir/src/RatNum.cpp.o
+In file included from /home/cog/git/ash---rakupp/src/RatNum.cpp:17:
+/home/cog/git/ash---rakupp/src/Interpreter.h: In function ‘void rakupp::noteNameBound(const std::string&)’:
+/home/cog/git/ash---rakupp/src/Interpreter.h:719:100: warning: comparison of integer expressions of different signedness: ‘int’ and ‘unsigned int’ [-Wsign-compare]
+  719 |         (c == '&' && ((k.size() > 9 && k[1] == 'i') || (k.size() >= 5 && (unsigned char)k[1] - 'A' < 26u))))
+      |                                                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~
+/home/cog/git/ash---rakupp/src/Interpreter.h: In member function ‘bool rakupp::Interpreter::settingTypeOutranksRoutine(const rakupp::Call*, const rakupp::Value&)’:
+/home/cog/git/ash---rakupp/src/Interpreter.h:4284:56: warning: comparison of integer expressions of different signedness: ‘int’ and ‘unsigned int’ [-Wsign-compare]
+ 4284 |         return !n.empty() && (unsigned char)n[0] - 'A' < 26u && f.t == VT::Code && f.code() && !f.code()->ci().builtin && settingTypeName(n);
+      |                              ~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~
+In file included from /usr/include/c++/16/vector:68,
+                 from /home/cog/git/ash---rakupp/src/Ast.h:11,
+                 from /home/cog/git/ash---rakupp/src/AstSerial.h:2,
+                 from /home/cog/git/ash---rakupp/src/RatNum.cpp:16:
+In member function ‘std::vector<_Tp, _Alloc>::reference std::vector<_Tp, _Alloc>::operator[](size_type) [with _Tp = int; _Alloc = std::allocator<int>]’,
+    inlined from ‘rakupp::Value& rakupp::ValueHash::insertNew(std::string_view, uint64_t, rakupp::Value, size_t)’ at /home/cog/git/ash---rakupp/src/ValueHash.h:353:24,
+    inlined from ‘rakupp::Value& rakupp::ValueHash::operator[](std::string_view)’ at /home/cog/git/ash---rakupp/src/ValueHash.h:520:25:
+/usr/include/c++/16/bits/stl_vector.h:1254:41: warning: ‘slot’ may be used uninitialized [-Wmaybe-uninitialized]
+ 1254 |         return *(this->_M_impl._M_start + __n);
+      |                 ~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~
+In file included from /home/cog/git/ash---rakupp/src/Value.h:1868,
+                 from /home/cog/git/ash---rakupp/src/Interpreter.h:4:
+/home/cog/git/ash---rakupp/src/ValueHash.h: In member function ‘rakupp::Value& rakupp::ValueHash::operator[](std::string_view)’:
+/home/cog/git/ash---rakupp/src/ValueHash.h:517:16: note: ‘slot’ was declared here
+  517 |         size_t slot;
+      |                ^~~~
+[ 24%] Linking CXX static library librakupp_rt.a
+[ 86%] Built target rakupp_rt
+[ 87%] Linking CXX executable rakupp
+[100%] Built target rakupp
