@@ -10,6 +10,7 @@ body { font-family: 'DejaVu Serif', Georgia, serif; font-size: 10.5pt; line-heig
 h1 { font-size: 20pt; page-break-before: always; margin-top: 0; }
 h1:first-of-type { page-break-before: avoid; }
 h2 { font-size: 14pt; } h3 { font-size: 12pt; margin-top: 1.4em; page-break-after: avoid; }
+h4 { font-size: 11pt; margin-top: 1.2em; page-break-after: avoid; }
 code, pre { font-family: 'DejaVu Sans Mono', monospace; font-size: 9pt; }
 pre { background: #f4f4f4; padding: 6px 8px; white-space: pre-wrap; page-break-inside: avoid; }
 table { border-collapse: collapse; margin: 0.8em 0; font-size: 10pt; }

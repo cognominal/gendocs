@@ -65,7 +65,7 @@ What is in `tty/`:
   - `p5.md`: Parts 13 to 16.
   - `p5b.md`: Part 17.
   - `p5c.src.md`, `p5d.src.md`, `p5e.src.md`: Part 18, the Raku
-    tutorial (18.1 to 18.13, 18.14 to 18.17, 18.18 to 18.24).
+    tutorial (18.1 to 18.13, 18.14 to 18.17, 18.18 to 18.25).
   - `p6.md`: Parts 19 to 21, the timeline, sources and glossary.
 - **The build scripts:** `build.sh`, `expand.py`, `build_index.py`,
   `terms.py` (the indexed names, with their regex and Wikipedia
@@ -88,6 +88,10 @@ What is in `tty/`:
     output logs (`classic.*`, `advanced.*`) and asciicast files
     (`*.cast`).
   - `demo.cast`: an asciicast that the text does not cite.
+- **`wasm/mutsu-probe.mjs`:** the probe of 18.23, which asks
+  mutsu's browser build what a program can reach (files, stdin,
+  processes, the clock). Run it with node on a directory that holds
+  `mutsu.js` and `mutsu_bg.wasm`.
 - **Records of runs:** `rakupp-build.log` and `mutsu-build.log`, the
   builds of the two other Raku implementations that 18.22 tried the
   programs with.
