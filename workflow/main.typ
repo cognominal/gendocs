@@ -337,7 +337,7 @@ into `main`.
 ]
 
 ```sh
-tuios-workspace-dev [--harness H] [--shell S] [--no-attach] [BRANCH]
+tuios-workspace-dev [--harness H] [--shell S] [--no-attach] [--new] [--yes] [BRANCH]
 ```
 
 #table(
@@ -352,8 +352,10 @@ tuios-workspace-dev [--harness H] [--shell S] [--no-attach] [BRANCH]
 - *Repo:* the repo of the current directory, and its *main checkout* when
   run inside a linked worktree. From a key binding it is the only repo
   tuios knows, or one picked from a menu.
-- *Branch:* the argument, or asked for with a prompt. The new branch
-  starts from the main checkout's current branch.
+- *Branch:* the argument. Without one, run in a clone or a worktree, that
+  checkout is (re)opened (below). Run elsewhere, as from SUPER+N, or with
+  `--new`, a prompt asks for it. A new branch starts from the main
+  checkout's current branch.
 - *Harness:* `--harness omp` by default (DeepSeek through OpenRouter),
   `claude` for Claude Code, or `codex`, `pi`, or any program, with
   arguments: `--harness "codex --model o5"`. `TWD_HARNESS` changes the default.
@@ -381,12 +383,13 @@ branch: `tuios-workspace-dev BRANCH`.
 
 == Reopening a session
 
-When the branch is already checked out, in a worktree or in the clone
-itself, the launcher reopens that checkout instead of making a worktree.
+Run with no branch in a clone or a worktree, or given a branch already
+checked out, in a worktree or in the clone itself, the launcher reopens
+that checkout instead of making a worktree.
 After you confirm (or with `--yes`), it closes the sessions open there and
 lays out a new one under the same name, with the same harness unless
-`--harness` says otherwise. What ran in the old panes is lost. In a pane,
-`tuios-workspace-dev --reopen` rebuilds the session you are in: useful when
+`--harness` says otherwise. What ran in the old panes is lost. So `twd`, in a
+pane, rebuilds the session you are in: useful when
 panes were closed or moved, or to restart a stuck agent with its tools.
 
 Examples:
@@ -728,7 +731,7 @@ real state again.
     *Shell*
     ```sh
     twd BRANCH             # tuios-workspace-dev
-    twd --reopen           # rebuild this session
+    twd                    # in a checkout: (re)open its session
     tuios worktree ls      # state of all
     clean-tuios -n         # merged, dry run
     clone USER/REPO        # into ~/git
