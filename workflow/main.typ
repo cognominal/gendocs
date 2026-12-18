@@ -228,7 +228,7 @@ knows whether an agent is working, idle, done or waiting for permission.
 
 == My helpers
 
-`tuios-workspace-dev` (@launcher), `clean-tuios [-n]` (fetch, then remove
+`tuios-workspace-dev` (@launcher; `twd` in zsh), `clean-tuios [-n]` (fetch, then remove
 merged worktree sessions; `-n` only shows them), `twin` (fzf-pick a pane and
 focus it), `tog-h [PANE]` (minimize or restore a pane). In zsh: `t` (tuios),
 `tw` (`tuios worktree`), `tsl` (`tuios ls`), `tsw` (list windows),
@@ -575,6 +575,7 @@ each command starts and ends.
   [`cy`], [codex], [`c`], [opencode],
   [`e`], [nvim], [`lg`], [lazygit],
   [`t`], [tuios], [`tw`], [`tuios worktree`],
+  [`twd`], [`tuios-workspace-dev`], [`tsl`], [`tuios ls`],
   [`r`], [`rg --pretty`], [`g`], [grep (not git!)],
   [`a`], [`alias`], [`ai`], [Omarchy agent],
   [`ff`], [fastfetch (overrides the fzf `ff`)], [`tl`], [tldr],
@@ -726,7 +727,8 @@ real state again.
     )
     *Shell*
     ```sh
-    tuios-workspace-dev BRANCH
+    twd BRANCH             # tuios-workspace-dev
+    twd --reopen           # rebuild this session
     tuios worktree ls      # state of all
     clean-tuios -n         # merged, dry run
     clone USER/REPO        # into ~/git
