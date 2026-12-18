@@ -245,6 +245,14 @@ So there are three ways to host mrak, from least to most:
 3. **A server with ptys:** tuios-web and native rak. The real thing,
    but not for strangers.
 
+The host is one choice and the front end another. Of the pages so
+far, only tuios draws with **xterm.js**: tuios-wasm and tuios-web
+both load sip's `webterm.js`, which is xterm.js with its WebGL addon
+(18.23). mutsu's site and `site-mrak` load no terminal emulator at
+all: an `<input>` and a log of text are all a finished output string
+needs. A third front end, xterm.js alone with a line discipline in
+JavaScript, is possible without tuios; 19.9 compares the three.
+
 ### 19.6 Step A: mrak in a tuios-wasm pane
 
 The remaining sections are a plan in three steps, each useful alone.
@@ -360,3 +368,53 @@ Notes on the table:
 - **Strangers** is the last row and the reason for the others: what
   a public page can do is what runs in the tab, and a server that
   runs real programs is not for the public.
+
+#### Which front end, and xterm.js
+
+imrak can reach the screen in four ways:
+
+| Front end | xterm.js | Needs | Static |
+|-----------|----------|-------|--------|
+| input, log | no | nothing | yes |
+| tuios-wasm | sip's | A | yes |
+| xterm-pty | yes | B | yes |
+| tuios-web | sip's | ptys | no |
+
+Notes on the table:
+
+- **An input and a log.** `repl.html` and `site-mrak` today. The
+  page is the line editor (19.2) and the output is text in the page.
+  No escape sequence means anything, and none is needed: mutsu-wasm
+  returns a finished string (18.23). The record of 19.4 is drawn in
+  HTML, which is where this front end goes furthest.
+- **A tuios-wasm pane.** Step A (19.6). xterm.js comes with tuios,
+  which keeps its own screen for each pane and lets xterm.js draw
+  what it composes: two emulators in the tab. imrak gets windows,
+  layouts and webshell's files, and is still in line mode.
+- **xterm.js with xterm-pty.** No tuios: xterm.js draws one
+  terminal, and xterm-pty (Yusuke Endoh) puts a pty between it and
+  the program, with a line discipline written in JavaScript [58]. Its
+  core is a JavaScript `openpty()`: the master side is xterm.js, the
+  slave side has `write`, `read` and `onReadable`, as a program
+  would see a tty. mutsu's worker would write its output to the
+  slave and read its lines from it. This is the closest a static
+  page comes to a true tty, and it pays off only after step B
+  (19.7). Before it, xterm.js would show a finished string, which
+  the log already does. Two limits: xterm-pty's ready-made
+  integration is for Emscripten programs, and mutsu is built with
+  `wasm-bindgen`, so the worker would call the generic API itself;
+  and a program in a worker that waits for a key needs, in
+  xterm-pty's own words, `SharedArrayBuffer` and "the cross-origin
+  isolation headers", the headers of 19.5. JSPI is the way round
+  them (19.7).
+- **A tuios-web pane.** On a server, sip's xterm.js draws a native
+  tuios, and the program in the pane is real irak on a real pty:
+  TEM, its two screens and its status line, as on the desktop.
+
+What xterm.js gives is a terminal: escape sequences, a cursor, the
+two screens, a size, a stream of keys. What it cannot give is TEM.
+TEM is rak's Raku code, which mutsu does not run (19.2). With
+xterm-pty and step B, a TEM for imrak would be new code, in Rust in
+mutsu or in JavaScript in the page, drawing the same record as
+irak's TEM into xterm.js. That is the most a static page can do;
+the record in HTML (19.4) is the least it should do.

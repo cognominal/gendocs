@@ -5365,6 +5365,14 @@ So there are three ways to host mrak, from least to most:
 3. **A server with ptys:** tuios-web and native rak. The real thing,
    but not for strangers.
 
+The host is one choice and the front end another. Of the pages so
+far, only tuios draws with **xterm.js**: tuios-wasm and tuios-web
+both load sip's `webterm.js`, which is xterm.js with its WebGL addon
+(18.23). mutsu's site and `site-mrak` load no terminal emulator at
+all: an `<input>` and a log of text are all a finished output string
+needs. A third front end, xterm.js alone with a line discipline in
+JavaScript, is possible without tuios; 19.9 compares the three.
+
 ### 19.6 Step A: mrak in a tuios-wasm pane
 
 The remaining sections are a plan in three steps, each useful alone.
@@ -5480,6 +5488,56 @@ Notes on the table:
 - **Strangers** is the last row and the reason for the others: what
   a public page can do is what runs in the tab, and a server that
   runs real programs is not for the public.
+
+#### Which front end, and xterm.js
+
+imrak can reach the screen in four ways:
+
+| Front end | xterm.js | Needs | Static |
+|-----------|----------|-------|--------|
+| input, log | no | nothing | yes |
+| tuios-wasm | sip's | A | yes |
+| xterm-pty | yes | B | yes |
+| tuios-web | sip's | ptys | no |
+
+Notes on the table:
+
+- **An input and a log.** `repl.html` and `site-mrak` today. The
+  page is the line editor (19.2) and the output is text in the page.
+  No escape sequence means anything, and none is needed: mutsu-wasm
+  returns a finished string (18.23). The record of 19.4 is drawn in
+  HTML, which is where this front end goes furthest.
+- **A tuios-wasm pane.** Step A (19.6). xterm.js comes with tuios,
+  which keeps its own screen for each pane and lets xterm.js draw
+  what it composes: two emulators in the tab. imrak gets windows,
+  layouts and webshell's files, and is still in line mode.
+- **xterm.js with xterm-pty.** No tuios: xterm.js draws one
+  terminal, and xterm-pty (Yusuke Endoh) puts a pty between it and
+  the program, with a line discipline written in JavaScript [58]. Its
+  core is a JavaScript `openpty()`: the master side is xterm.js, the
+  slave side has `write`, `read` and `onReadable`, as a program
+  would see a tty. mutsu's worker would write its output to the
+  slave and read its lines from it. This is the closest a static
+  page comes to a true tty, and it pays off only after step B
+  (19.7). Before it, xterm.js would show a finished string, which
+  the log already does. Two limits: xterm-pty's ready-made
+  integration is for Emscripten programs, and mutsu is built with
+  `wasm-bindgen`, so the worker would call the generic API itself;
+  and a program in a worker that waits for a key needs, in
+  xterm-pty's own words, `SharedArrayBuffer` and "the cross-origin
+  isolation headers", the headers of 19.5. JSPI is the way round
+  them (19.7).
+- **A tuios-web pane.** On a server, sip's xterm.js draws a native
+  tuios, and the program in the pane is real irak on a real pty:
+  TEM, its two screens and its status line, as on the desktop.
+
+What xterm.js gives is a terminal: escape sequences, a cursor, the
+two screens, a size, a stream of keys. What it cannot give is TEM.
+TEM is rak's Raku code, which mutsu does not run (19.2). With
+xterm-pty and step B, a TEM for imrak would be new code, in Rust in
+mutsu or in JavaScript in the page, drawing the same record as
+irak's TEM into xterm.js. That is the most a static page can do;
+the record in HTML (19.4) is the least it should do.
 
 # Part 20. Timeline
 
@@ -6260,7 +6318,7 @@ was found.
 - [curses](https://en.wikipedia.org/wiki/Curses_(programming_library)): 11.2, 11.3, 12.1, 12.2, 12.3, 12.4, 12.5, 13.2, 18.10, 20
 - [devpts](https://en.wikipedia.org/wiki/Devpts): 6.4, 20
 - [Emacs](https://en.wikipedia.org/wiki/Emacs): 1.5, 7.3, 10.3, 12.6, 14.7
-- [Emscripten](https://en.wikipedia.org/wiki/Emscripten): 18.23
+- [Emscripten](https://en.wikipedia.org/wiki/Emscripten): 18.23, 19.9
 - [fish](https://en.wikipedia.org/wiki/Fish_(Unix_shell)): 10.8, 12.6, 18.11, 18.14
 - [fontconfig](https://en.wikipedia.org/wiki/Fontconfig): 13.6
 - foot: 10.6, 10.8, 11.3, 13.8, 13.10, 14.6, 18.8
@@ -6273,7 +6331,7 @@ was found.
 - [GNU screen](https://en.wikipedia.org/wiki/GNU_Screen): 1.5, 10.2, 11.3, 15.2, 15.3, 16.4, 18.12, 18.14, 18.20
 - [HarfBuzz](https://en.wikipedia.org/wiki/HarfBuzz): 13.11
 - ipbt: 17.6, 18.20
-- irak: 19.1, 19.2, 19.3, 19.5, 19.6
+- irak: 19.1, 19.2, 19.3, 19.5, 19.6, 19.9
 - [iTerm2](https://en.wikipedia.org/wiki/ITerm2): 10.4, 10.5, 10.6, 10.7, 13.10, 14.4, 15.3
 - kbd: 13.5
 - [Kermit](https://en.wikipedia.org/wiki/Kermit_(protocol)): 8.8, 16.4
@@ -6286,7 +6344,7 @@ was found.
 - mlterm: 10.6, 13.3, 14.2, 18.6
 - [MoarVM](https://en.wikipedia.org/wiki/MoarVM): 18.22
 - [Mosh](https://en.wikipedia.org/wiki/Mosh_(software)): 15.5
-- mrak: 18.23, 19.1, 19.2, 19.3, 19.5, 19.6, 19.7, 19.8
+- mrak: 18.23, 19.1, 19.2, 19.3, 19.5, 19.6, 19.7, 19.8, 19.9
 - [Multics](https://en.wikipedia.org/wiki/Multics): 2.6, 2.7
 - mutsu: 18.22, 18.23, 18.24, 18.25, 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7, 19.8, 19.9, 20
 - [ncurses](https://en.wikipedia.org/wiki/Ncurses): 4.1, 10.1, 11.3, 11.4, 12.3, 13.2, 20
@@ -6320,7 +6378,7 @@ was found.
 - [tmux](https://en.wikipedia.org/wiki/Tmux): 1.5, 1.8, 7.3, 9.3, 10.4, 10.6, 11.3, 14.4, 15.3, 15.4, 17.5, 17.7, 18.1, 18.5, 18.7, 18.8, 18.11, 18.13, 18.14, 18.16, 18.22, 20
 - [ttyrec](https://en.wikipedia.org/wiki/Ttyrec): 17.6, 17.9, 18.20, 18.25, 20
 - tuios: 1.5, 14.7, 15.4, 17.5, 18.1, 18.4, 18.5, 18.13, 18.14, 18.15, 18.16, 18.17, 18.19, 18.20, 18.22, 18.23, 18.24, 18.25, 19.4, 19.5, 19.6, 19.7, 19.8, 19.9, 20
-- tuios-web: 18.23, 19.5
+- tuios-web: 18.23, 19.5, 19.9
 - [Unix (Research editions)](https://en.wikipedia.org/wiki/Research_Unix): 1.2, 1.3, 2.5, 3.2, 3.3, 3.4, 3.5, 4.1, 4.3, 5.2, 20
 - [util-linux](https://en.wikipedia.org/wiki/Util-linux): 6.5, 17.6, 18.18
 - v86: 18.23
@@ -6332,9 +6390,9 @@ was found.
 - [Windows Terminal](https://en.wikipedia.org/wiki/Windows_Terminal): 9.6, 10.4, 10.6, 10.9, 13.3, 13.10, 13.11, 14.5
 - [WSL](https://en.wikipedia.org/wiki/Windows_Subsystem_for_Linux): 14.5
 - [X Window System](https://en.wikipedia.org/wiki/X_Window_System): 10.2, 13.6, 13.11, 14.1, 14.2, 20
-- [xterm](https://en.wikipedia.org/wiki/Xterm): 1.1, 1.5, 2.4, 4.5, 5.5, 7.3, 8.2, 8.7, 9.3, 9.4, 9.5, 9.7, 10.1, 10.2, 10.3, 10.4, 10.6, 10.8, 11.2, 11.3, 11.4, 12.3, 12.5, 13.3, 13.6, 13.7, 13.10, 14.1, 14.2, 14.3, 14.7, 15.5, 18.5, 18.6, 18.8, 18.9, 18.18, 18.19, 18.20, 18.23, 19.4, 19.5, 20
-- xterm-pty: 18.23
-- xterm.js: 14.7, 18.20, 18.23, 19.4, 19.5
+- [xterm](https://en.wikipedia.org/wiki/Xterm): 1.1, 1.5, 2.4, 4.5, 5.5, 7.3, 8.2, 8.7, 9.3, 9.4, 9.5, 9.7, 10.1, 10.2, 10.3, 10.4, 10.6, 10.8, 11.2, 11.3, 11.4, 12.3, 12.5, 13.3, 13.6, 13.7, 13.10, 14.1, 14.2, 14.3, 14.7, 15.5, 18.5, 18.6, 18.8, 18.9, 18.18, 18.19, 18.20, 18.23, 19.4, 19.5, 19.9, 20
+- xterm-pty: 18.23, 19.9
+- xterm.js: 14.7, 18.20, 18.23, 19.4, 19.5, 19.9
 - Zellij: 15.4
 - [zsh](https://en.wikipedia.org/wiki/Z_shell): 1.4, 10.3, 10.4, 12.6, 18.11, 18.14, 18.15, 18.18
 
