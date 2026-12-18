@@ -379,6 +379,16 @@ A key binding cannot pass an argument, so the launcher asks instead:
 To skip both questions, run it in a pane inside the repo and give the
 branch: `tuios-workspace-dev BRANCH`.
 
+== Reopening a session
+
+When the branch is already checked out, in a worktree or in the clone
+itself, the launcher reopens that checkout instead of making a worktree.
+After you confirm (or with `--yes`), it closes the sessions open there and
+lays out a new one under the same name, with the same harness unless
+`--harness` says otherwise. What ran in the old panes is lost. In a pane,
+`tuios-workspace-dev --reopen` rebuilds the session you are in: useful when
+panes were closed or moved, or to restart a stuck agent with its tools.
+
 Examples:
 
 ```sh
