@@ -10,18 +10,18 @@ for line in text.split('\n'):
     m = re.match(r'^# Part (\d+)\.', line)
     if m:
         if cur: secs.append((cur, '\n'.join(buf)))
-        part = int(m.group(1)); cur, buf = (str(part) if part < 19 else None), []
-        if part >= 20: cur = None
+        part = int(m.group(1)); cur, buf = (str(part) if part < 20 else None), []
+        if part >= 21: cur = None
         continue
     m = re.match(r'^### (\d+\.\d+) ', line)
-    if m and part and part < 19:
+    if m and part and part < 20:
         if cur: secs.append((cur, '\n'.join(buf)))
         cur, buf = m.group(1), [line]; continue
     buf.append(line)
 if cur: secs.append((cur, '\n'.join(buf)))
-# also the timeline as "19"
-tl = re.search(r'# Part 19\..*?(?=# Part 20\.)', text, re.S)
-if tl: secs.append(('19', tl.group(0)))
+# also the timeline as "20"
+tl = re.search(r'# Part 20\..*?(?=# Part 21\.)', text, re.S)
+if tl: secs.append(('20', tl.group(0)))
 secs = [(l, re.sub(r'\s+', ' ', t)) for l, t in secs]
 def key(l): return tuple(int(x) for x in l.split('.'))
 def wurl(t): return 'https://en.wikipedia.org/wiki/' + urllib.parse.quote(t.replace(' ', '_'), safe='()_,.\'')
@@ -32,9 +32,9 @@ titles = sorted({t[3] for t in TERMS if t[3]})
 with cf.ThreadPoolExecutor(8) as ex: status = dict(ex.map(check, titles))
 bad = {t: c for t, c in status.items() if c != '200'}
 print('bad wiki:', bad, file=sys.stderr)
-out = ['# Part 22. Index', '',
+out = ['# Part 23. Index', '',
  'Numbers are sections (4.5) or, for text that comes before a part\'s first',
- 'section, parts (4). 19 is the timeline. A name in a link opens its',
+ 'section, parts (4). 20 is the timeline. A name in a link opens its',
  'Wikipedia article; names without a link have no article, or none that',
  'was found.', '']
 cats = []

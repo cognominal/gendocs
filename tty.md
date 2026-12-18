@@ -8,19 +8,21 @@ December 2026.
 
 ## How to read this document
 
-The text has 22 numbered parts. Parts 1–7 are about the tty as a kernel
+The text has 23 numbered parts. Parts 1–7 are about the tty as a kernel
 object: where the idea came from and how the programming interface grew.
 Parts 8–12 are about what travels on the wire: the terminals themselves,
 the escape sequences, and the software that hides their differences.
 Parts 13–16 are about fonts, terminal emulators, multiplexers and remote
 login. Parts 17 and 18 are about the buffers that hold a terminal's
 bytes: in the kernel (17), and in user space, as a tutorial in Raku
-(18). The rest is a timeline (19), the list of sources (20), a glossary
-(21) and an index (22).
+(18). Part 19 uses all of it to ask what mrak, rak on mutsu, can be
+in a browser tab, from a static folder or a server. The rest is a
+timeline (20), the list of sources (21), a glossary (22) and an
+index (23).
 
 **About the sources.** Facts that were checked against a source carry a
 reference number in square brackets, such as [12]. The numbers point to
-the list in part 20. Many of those sources are primary: Bell Labs manuals,
+the list in part 21. Many of those sources are primary: Bell Labs manuals,
 standards documents, Usenet and TUHS posts by the people involved, and
 vendor announcements. Some are good secondary sources, such as vt100.net,
 Thomas Dickey's FAQs and Wikipedia. A fact marked † was *not* checked
@@ -4866,8 +4868,36 @@ there are two emulators in the tab: tuios's own, which keeps each
 pane's screen, and xterm.js, which draws what tuios composes.
 
 `tuios-web` is a different program: a server that runs the native
-tuios on real ptys and sends its output to a browser over a
-WebSocket. Only `tuios-wasm` runs in the tab alone.
+tuios on real ptys and sends its output to a browser, over
+WebTransport or a WebSocket, to xterm.js. Its panes run real
+programs, but it needs a machine that keeps it running. Exposed
+beyond localhost it also needs TLS (`--auto-tls`, or `--cert` and
+`--key`) and a password (`--random-password`, `--password-file` or
+`TUIOS_WEB_PASSWORD`): on a LAN address it refuses to start without
+both unless told `--insecure` and `--no-auth`. A static host such as
+GitHub Pages cannot run it.
+
+Only `tuios-wasm` runs in the tab alone, and a static host is all it
+needs. `cmd/tuios-wasm/build.sh out/` writes plain files into `out/`:
+
+- `tuios.wasm.br` and `tuios.wasm.gz`, the program compressed (raw,
+  it is over 25 MiB, Cloudflare's limit for one file);
+- `wasm_exec.js`, Go's loader;
+- `webterm.js` and its CSS, sip's bundle of xterm.js;
+- the fonts, JetBrains Mono cut down to the glyphs tuios draws;
+- `lessons.json`, `manifest.json` and `index.html`.
+
+A server that sets `Content-Encoding` answers a request for
+`tuios.wasm` with one of the compressed files. GitHub Pages cannot,
+so the page finds no `tuios.wasm`, fetches `tuios.wasm.gz` and
+unpacks it itself with a `DecompressionStream`. That is how
+GitHub Pages can serve tuios-wasm the way it serves mrak's demo site
+(below).
+
+The price is the panes. They run no real program, only webshell's
+toy shell and its table of Go commands (`ls`, `cd`, `help` and the
+rest). Part 19 adds to that table one command that is a real
+language.
 
 #### mutsu: a language with no terminal
 
@@ -4977,81 +5007,8 @@ nothing under them: each call to the system fails cleanly. The one
 has a kernel's worth of plumbing and toy programs; the other has a
 real language and no plumbing.
 
-#### A plan for mrak
-
-mrak is rak on mutsu: the rak language, which mixes Raku with shell
-syntax, parsed by mutsu's Rust parser. Its demo site already runs
-mutsu's wasm in a worker, with one export added, `forceRakMode()`,
-which turns the interpreter into mrak. Its shell runtime (redirection,
-pipelines, the formatter) is rak's own Raku code, run as source. That
-runtime is what has nothing to stand on in a browser: it calls `run`,
-`open` and `dir`, and the probe shows what they do there.
-
-The plan is in three steps, each useful alone. The first uses only
-what tuios and mutsu already have.
-
-**A. mrak as a tuios-wasm command.** Add `mrak` to webshell's
-command table. Like the event sink, it is a function variable that
-`main_js.go` sets, so webshell stays pure Go and its native tests
-keep running. The function hands a line to a JavaScript function,
-which posts it to a worker running `Repl` after `forceRakMode()`,
-and waits for the answer. A call from Go to JavaScript must not
-wait inside a `js.FuncOf` callback, because that deadlocks Go's
-event loop; the command waits on a channel in its own goroutine, and
-the callback only sends the answer down it. `mrak -e CODE` runs a
-program. `mrak` alone runs a session: webshell's line editor reads
-the lines, `incomplete` from `evalLine` chooses the continuation
-prompt, and the output arrives one line of input at a time. Ctrl-C
-terminates the worker and starts a new one. The demo site's own
-REPL view does this today without the panes, the file rail and
-tuios's layouts.
-
-**B. Standard streams and files.** Three changes to mutsu-wasm,
-each behind its `wasm` feature:
-
-- **Streaming output.** A callback for stdout and one for stderr in
-  place of the string collected at the end. The worker posts each
-  piece to tuios, so a long loop shows its lines as it prints them.
-- **Files.** Each run carries the files of the directory it starts
-  in, and returns the ones it wrote, which webshell applies and
-  announces with `files.changed`. This is copy-in, copy-out, the way
-  a batch job sees a disk. A file a program reaches by a computed
-  path is missing; a live view would need a synchronous call from
-  the worker into tuios, which is what the next point is about.
-- **Input.** A program that reads `$*IN` while it runs needs a read
-  that waits. A worker can wait with `Atomics.wait` on a
-  `SharedArrayBuffer`, but that needs the COOP and COEP headers
-  again. A service worker that adds them (`coi-serviceworker`) works
-  on GitHub Pages, at the cost of a reload on the first visit. The
-  other way is JSPI (JavaScript Promise Integration), standardised
-  in 2025, which lets synchronous wasm suspend on a JavaScript
-  promise [59]. Chrome has shipped it since version 137; Firefox
-  turns it on by default from 153. Until both can be relied on,
-  input that is known in advance is enough for pipelines:
-  `ls | mrak -e '...'` gives mrak the output of `ls` as its whole
-  stdin.
-
-Another way to get these is to build mutsu for WASI
-(`wasm32-wasip1`) and run it under `browser_wasi_shim` [57]. Rust's
-`std::fs` and `std::io` then work unchanged, `fd_write` streams the
-output, and the shim's in-memory directory is the copy that is
-carried in and out. It is the less code of the two, but it leaves
-`wasm-bindgen`, which mutsu's site and npm package depend on, and
-nobody has yet built mutsu for that target.
-
-**C. Processes.** In mrak a pipeline runs its commands with `run`
-and `Proc`. In the browser, `run` would ask the host to run one of
-webshell's commands, with a `TTY` that captures what it prints, and
-return its output and status. When mrak's code waits for the
-result, the call is synchronous again, so it needs the waiting of B.
-Until then the direction can be turned round: webshell parses the
-pipeline, runs its own commands, and gives mrak only its own stage,
-with the input already known.
-
-After A, mrak runs in a pane next to tuios's fake shell. After B it
-reads and writes the same files as `ls` and `cat`. After C,
-`ls | grep go` in rak syntax works in the tab, with the commands
-coming from webshell and the language from mutsu.
+Part 19 asks what can be built from the two: mrak, rak on mutsu, in
+a browser tab, served from a static folder or from a server.
 
 ### 18.24 Pitfalls
 
@@ -5114,7 +5071,316 @@ The traps met while writing this part, in one place:
 11. Add a command to tuios-wasm's webshell that prints the pane's size
     each time it changes, using `TTY.Resized`, and quits on Ctrl-C.
 
-# Part 19. Timeline
+# Part 19. mrak in a browser: what mutsu and tuios allow
+
+The parts before this one are the context for this one. A terminal is
+a kernel object (Parts 1–7), a stream of escape sequences (8–12), an
+emulator and a multiplexer (14–15), and, in Part 18, buffers that a
+program in user space can build. Section 18.23 took the kernel away:
+tuios-wasm and mutsu-wasm, each faking a different part of it in a
+browser tab. This part asks what can be built from them for **mrak**,
+rak on mutsu, and what cannot. It is a plan, and it will grow; what is
+measured says so, and the rest is design.
+
+mrak is the rak language (Raku mixed with shell syntax) parsed by
+mutsu's Rust parser. Its interactive front end in a terminal is
+**irak**, rak's REPL. The question running through the part is how
+much of irak a page can be.
+
+### 19.1 Two pages and a demo
+
+Three pages are involved:
+
+- **mutsu's REPL page**, `repl.html` on tokuhirom.github.io/mutsu
+  [52]. A text `<input>` over a log of results, one mutsu `Repl` in
+  a Web Worker, a history kept in `localStorage`, ↑/↓ and Ctrl-L
+  handled by the page, and a row of "Try" buttons. A run's output
+  comes back as one string when the line has finished (18.23).
+- **The goal: `mrak.html`**, a page beside mutsu's, with the same
+  `?lang=` choice: the REPL page again, with the interpreter in rak
+  mode and as much of irak as a page can hold. It was first meant
+  for cognominal.github.io/mutsu/mrak.html, but the fork of mutsu is
+  now named `mrak`, so its GitHub Pages site would be under
+  cognominal.github.io/mrak/; a `/mutsu/` path needs a repository of
+  that name.
+- **The Svelte demo**, `site-mrak` on the `mrak` branch of
+  cognominal/mrak [60]. `deploy-pages.sh` publishes it at
+  cognominal.github.io/mrak/; on 18 December 2026 it had not been
+  run, and the repository had no `gh-pages` branch. Svelte
+  5 and Vite around mutsu's wasm, with one export added for mrak,
+  `forceRakMode()`. It has two views. The **Playground** runs a
+  program twice, as rak and as plain Raku, in two workers, and the
+  difference is the demonstration. The **irak session** keeps one
+  interpreter, a line at a time. Both stay mounted, so a session
+  survives a trip to the Playground. A worker boots when it is first
+  needed, and is terminated after 20 seconds or a trap.
+
+`mrak.html` and the irak view of `site-mrak` are the same idea in two
+shapes, a plain page beside mutsu's and a view of an application.
+What follows holds for both.
+
+### 19.2 irak without TEM
+
+irak has two ways to talk to a terminal. **TEM**, terminal editor
+mode, is the default where it can run: irak keeps a transcript of
+submissions and redraws a *live region* under the last one, with a
+stages line under each pipeline stage, an expr line about the token
+under the cursor, a status line, long outputs folded, and a
+transcript browser on the alternate screen. Without TEM
+(`IRAK_TEM=0`, `tem = false` in the config, or a dumb terminal), irak
+reads a line with Terminal::LineEditor and writes its output straight
+to the terminal.
+
+A page like `repl.html` has the shape of the second. It is not a
+terminal: no cursor addressing, no screen size, no stream of keys
+(18.23). One line goes in and its output comes back. The `<input>`
+plays Terminal::LineEditor. So `mrak.html` can honestly be described
+as irak with `IRAK_TEM=0`, the page acting as the line editor. Three
+things keep it from being more than a description:
+
+- **It is not irak's code.** irak is `REPL.rakumod` in rak, Raku
+  code on rakudo. The page runs mutsu's own REPL core in rak mode,
+  as `site-mrak`'s README says. It behaves like irak without TEM; it
+  does not run irak with `IRAK_TEM=0`.
+- **irak's line mode could not run there anyway.**
+  Terminal::LineEditor reads raw keys from `$*IN`, and in mutsu-wasm
+  `$*IN` is at its end before the program starts (18.23).
+- **Some of line mode needs a terminal.** OSC 133 marks (18.16),
+  highlighting while typing, Tab completion, atuin's history search
+  and `RAK_PAGER` are terminal features. In a page each one is
+  rebuilt in JavaScript or dropped.
+
+### 19.3 History examples and Try buttons
+
+Both REPLs teach by offering lines that are not yet run:
+
+- **irak's history examples.** `%REPL-HISTORY-EXAMPLES` in
+  `REPL-TEM.rakumod` holds about eleven lines, in English, French and
+  Russian. The code is the same in every language; only the trailing
+  `# ` comment, which says what the line shows, is translated. irak
+  puts them on the ↑/↓ history on a first session, and again from
+  its palette ("History: add examples"). They belong to the session
+  and are never saved.
+- **mutsu's Try buttons.** `repl.html` makes one button per line of
+  `REPL_LINES` (in `site/content/examples.js`). A click puts the line
+  in the input, focused, without running it. The lines build on each
+  other (`my $fib = …`, then `$fib[^12]`), and carry no comment.
+
+It is one idea in two places: the browser shows it as buttons, the
+line editor hides it in the only place it has, the history. For
+`mrak.html` this means:
+
+- **One list.** The buttons come from irak's examples, extracted at
+  build time or, better, kept in a data file that both
+  `REPL-TEM.rakumod` and the page read, so that they cannot drift.
+- **The comment is the label.** A button shows the code and the
+  translated comment, in the language of `?lang=`. irak has en, fr
+  and ru and mutsu's site en and ja, so a missing language falls
+  back to English.
+- **Both places.** The examples also go on the ↑/↓ history, and, as
+  in irak, are not written to `localStorage`.
+- **Some examples need files.** Two of them write and read
+  `/tmp/team.json` (`>file.json`, `</tmp/team.json | …`). In
+  mutsu-wasm they fail (18.23) until files exist (19.7). An example
+  is marked with what it needs, and the page hides or greys out the
+  ones it cannot run.
+
+### 19.4 TEM's record without a terminal
+
+TEM draws a **submission record**: the input, its stages, the types
+the expr line names, the output, the status. The record is separate
+from the drawing; rak's glossary says that TEM draws it and that "a
+later notebook would show the same record". A page can draw that
+record in HTML instead of faking a terminal:
+
+- the stages line as a row of labels under each pipeline stage;
+- the expr line as a tooltip on the token under the cursor;
+- a long output folded, opened with a click;
+- the transcript browser as the page itself, which scrolls.
+
+This is the browser's answer to TEM, and it needs no streaming and
+no terminal: mutsu's batch `Repl` is enough, if it returns the
+record (stages and types) next to the output. It needs that one
+change in mutsu-wasm, and nothing from tuios. It is a better fit for
+a page than xterm.js, whose only advantage is that TEM's own code
+would draw it, which mutsu cannot run (19.2).
+
+### 19.5 A static folder or a server
+
+Everything so far runs from a **static folder**: GitHub Pages serves
+files and nothing else. A **server** can do two more things: set
+headers, and run programs. The difference decides what each step
+below can use.
+
+| Need | Static | Server |
+|------|--------|--------|
+| wasm, workers | yes | yes |
+| `.br` served | no | yes |
+| COOP, COEP | no | yes |
+| threads | no | yes |
+| real ptys | no | yes |
+| visitors | anyone | trusted |
+
+Notes on the table:
+
+- **What a static folder holds.** `site-mrak`'s `dist/` uses
+  relative URLs, and `deploy-pages.sh` pushes it, with a
+  `.nojekyll`, as the one commit of a `gh-pages` branch. tuios-wasm's
+  `build.sh out/` writes the same kind of folder (18.23). Both work
+  on GitHub Pages as they are.
+- **Compression.** GitHub Pages cannot answer `tuios.wasm` with
+  `Content-Encoding: br`, so tuios's page fetches `tuios.wasm.gz` and
+  unpacks it with a `DecompressionStream` (18.23). mutsu's
+  `mutsu_bg.wasm` is 44 MB raw and 13.6 MB gzipped (build of
+  1 December 2026); a page that loads both programs must show
+  progress, and load tuios only when it is asked for (19.6).
+- **Headers.** `SharedArrayBuffer`, and so `Atomics.wait` and
+  threads in wasm, need the COOP and COEP headers. A server sends
+  them. A static folder can only fake them with a service worker
+  (`coi-serviceworker`), at the cost of a reload on the first visit.
+  This is the line between a page whose programs can wait for input
+  and one whose programs cannot (19.7).
+- **Real ptys.** With a server the whole of Part 18 is back.
+  `tuios-web` runs the native tuios on real ptys and streams it to
+  xterm.js [55]. In one of its panes runs the real irak, on rakudo,
+  with TEM: the true terminal that no static page can be. Its price
+  is in its own flags. It needs a machine that keeps it running, and
+  beyond localhost TLS (`--auto-tls`, or `--cert` and `--key`) and a
+  password (`--random-password`, `--password-file`); `--no-auth`
+  says that "anyone who reaches the port gets a shell".
+- **Visitors.** So the server is for you and people you trust, or
+  for a demo locked in a container with `--read-only` or a
+  restricted shell. A public demo of mrak is a static page: mutsu
+  fails each call to the system cleanly (18.23), which is exactly
+  the sandbox a stranger's code should run in.
+
+So there are three ways to host mrak, from least to most:
+
+1. **A static page with mutsu alone:** `mrak.html` and `site-mrak`
+   today. Public, free, a REPL in line mode.
+2. **A server that only sends headers:** the same files, plus
+   threads and input that waits. Still no program of the host's
+   runs; it could be any static host that lets one set headers.
+3. **A server with ptys:** tuios-web and native rak. The real thing,
+   but not for strangers.
+
+### 19.6 Step A: mrak in a tuios-wasm pane
+
+The remaining sections are a plan in three steps, each useful alone.
+This first one uses only what tuios and mutsu already have, and runs
+from a static folder.
+
+Add `mrak` to webshell's command table. Like the event sink, it is a
+function variable that `main_js.go` sets, so webshell stays pure Go
+and its native tests keep running. The function hands a line to a
+JavaScript function, which posts it to a worker running `Repl` after
+`forceRakMode()`, and waits for the answer. A call from Go to
+JavaScript must not wait inside a `js.FuncOf` callback, because that
+deadlocks Go's event loop; the command waits on a channel in its own
+goroutine, and the callback only sends the answer down it.
+`mrak -e CODE` runs a program. `mrak` alone runs a session: webshell's
+line editor reads the lines, `incomplete` from `evalLine` chooses the
+continuation prompt, and the output arrives one line of input at a
+time. Ctrl-C terminates the worker and starts a new one. This is
+19.2 again, irak without TEM, but in tuios's windows, next to
+webshell's `ls` and `cat`, with its layouts and its file rail.
+
+The work is split between the two projects:
+
+- **In tuios:** the `mrak` command in `internal/webshell`, and in
+  `cmd/tuios-wasm` the JavaScript function it calls, which the page
+  provides.
+- **In site-mrak:** a third view, **tuios**, that loads tuios-wasm
+  from the files `build.sh` writes, and connects that function to
+  the mrak worker the irak session already uses.
+
+The view must load only when it is opened. The page then holds two
+wasm programs: tuios's, over 25 MiB raw, and mutsu's, 44 MB raw. A
+visitor who never opens the tuios view should not pay for tuios's.
+
+### 19.7 Step B: standard streams and files
+
+Three changes to mutsu-wasm, each behind its `wasm` feature:
+
+- **Streaming output.** A callback for stdout and one for stderr in
+  place of the string collected at the end. The worker posts each
+  piece to the page or to tuios, so a long loop shows its lines as
+  it prints them. Static folder: yes.
+- **Files.** Each run carries the files of the directory it starts
+  in, and returns the ones it wrote; webshell applies them and
+  announces them with `files.changed`, and `mrak.html` keeps them in
+  the page. This is copy-in, copy-out, the way a batch job sees a
+  disk, and it is enough for the history examples of 19.3. A file a
+  program reaches by a computed path is missing; a live view would
+  need a synchronous call from the worker, which is the next point.
+  Static folder: yes.
+- **Input.** A program that reads `$*IN` while it runs needs a read
+  that waits. A worker can wait with `Atomics.wait` on a
+  `SharedArrayBuffer`, which needs the headers of 19.5: a server, or
+  `coi-serviceworker` on a static folder. The other way is JSPI
+  (JavaScript Promise Integration), standardised in 2025, which lets
+  synchronous wasm suspend on a JavaScript promise and needs no
+  header [59]. Chrome has shipped it since version 137; Firefox turns
+  it on by default from 153. Until both can be relied on, input that
+  is known in advance is enough for pipelines: `ls | mrak -e '...'`
+  gives mrak the output of `ls` as its whole stdin.
+
+Another way to get these is to build mutsu for WASI (`wasm32-wasip1`)
+and run it under `browser_wasi_shim` [57]. Rust's `std::fs` and
+`std::io` then work unchanged, `fd_write` streams the output, and the
+shim's in-memory directory is the copy that is carried in and out.
+It is the less code of the two, but it leaves `wasm-bindgen`, which
+mutsu's site and npm package depend on, and nobody has yet built
+mutsu for that target.
+
+### 19.8 Step C: processes
+
+In mrak a pipeline runs its commands with `run` and `Proc`. In the
+browser, `run` would ask the host to run one of webshell's commands,
+with a `TTY` that captures what it prints, and return its output and
+status. When mrak's code waits for the result, the call is
+synchronous again, so it needs the waiting of 19.7. Until then the
+direction can be turned round: webshell parses the pipeline, runs its
+own commands, and gives mrak only its own stage, with the input
+already known. Outside tuios there are no commands to run: in
+`mrak.html`, `run` keeps failing, and says so.
+
+After A, mrak runs in a pane next to tuios's fake shell. After B it
+reads and writes the same files as `ls` and `cat`. After C,
+`ls | grep go` in rak syntax works in the tab, with the commands
+coming from webshell and the language from mutsu.
+
+### 19.9 What can and cannot be done
+
+| Feature | Static now | Later | Server |
+|---------|-----------|-------|--------|
+| line mode | yes | yes | yes |
+| examples | yes | yes | yes |
+| record (19.4) | no | mutsu | yes |
+| streaming | no | B | yes |
+| files | no | B | yes |
+| `$*IN` | no | B, JSPI | yes |
+| tuios panes | no | A | yes |
+| processes | no | C, toy | yes |
+| TEM | no | no | yes |
+| strangers | yes | yes | no |
+
+Notes on the table:
+
+- **Later** is a static folder after the step named: A, B and C are
+  19.6 to 19.8, and "mutsu" is the record of 19.4.
+- **TEM is never static.** It is a full-screen terminal program that
+  redraws, streams and needs the screen size, and it is rak's Raku
+  code, which mutsu does not run. In a static page the record of
+  19.4 takes its place.
+- **Processes stay toys.** After C, `run` reaches webshell's Go
+  commands, not programs; a real `grep` needs a server, or a machine
+  emulated in wasm (18.23).
+- **Strangers** is the last row and the reason for the others: what
+  a public page can do is what runs in the tab, and a server that
+  runs real programs is not for the public.
+
+# Part 20. Timeline
 
 Dates marked † were not checked against a source (see the introduction).
 
@@ -5192,7 +5458,7 @@ Dates marked † were not checked against a source (see the introduction).
 | 2025 | tuios |
 | 2026 | raku++, mutsu |
 
-# Part 20. Sources
+# Part 21. Sources
 
 The numbers are those used in square brackets in the text. Usenet and
 TUHS mailing-list posts are first-hand recollections by people who were
@@ -5368,6 +5634,11 @@ summarised a fact consistently with other sources.
 59. V8, "Introducing the WebAssembly JavaScript Promise Integration
     API".
     <https://v8.dev/blog/jspi>
+60. Stéphane Payrard, mrak: `site-mrak/README.md` and
+    `site-mrak/scripts/deploy-pages.sh`, on the `mrak` branch (commit
+    3361f7a90d, 2 December 2026); irak's TEM and history examples
+    from rak's `GLOSSARY.md` and `src/core.c/REPL-TEM.rakumod`.
+    <https://github.com/cognominal/mrak/tree/mrak/site-mrak>
 
 ### Further reading
 
@@ -5387,7 +5658,7 @@ summarised a fact consistently with other sources.
   <https://www.cl.cam.ac.uk/~mgk25/unicode.html>
 - The Unix Heritage Society (TUHS) archives. <https://www.tuhs.org/>
 
-# Part 21. Glossary
+# Part 22. Glossary
 
 **Alternate screen.** A second screen buffer without scrollback that
 full-screen programs switch to (`?1049`), so the shell's screen comes back
@@ -5696,13 +5967,17 @@ BSDs it discards output until typed again; Linux ignores it. See 17.3.
 
 **`VMIN`, `VTIME`.** The non-canonical read parameters. See 1.4.
 
+**TEM.** Terminal editor mode: irak drawing its transcript inline on
+the normal screen, redrawing a live region under the last submission.
+Off with `IRAK_TEM=0`, and impossible in a static page. See 19.2.
+
 **Virtual console (VT).** One of several full-screen text terminals that
 the Linux kernel multiplexes on one display. See 6.2.
 
 **WebAssembly (wasm).** A portable binary format that browsers run in a
 tab, with no file descriptors, processes or second thread unless the
 page provides them. WASI is its system interface outside the browser.
-See 18.23.
+See 18.23 and Part 19.
 
 **Wide character.** A character that takes two cells, such as a CJK
 ideograph or many emoji. See 13.8.
@@ -5713,10 +5988,10 @@ each tty, read with `TIOCGWINSZ` or `tcgetwinsize()`. See 4.5.
 **XON/XOFF.** Software flow control with DC1 (`^Q`) and DC3 (`^S`). See
 2.4.
 
-# Part 22. Index
+# Part 23. Index
 
 Numbers are sections (4.5) or, for text that comes before a part's first
-section, parts (4). 19 is the timeline. A name in a link opens its
+section, parts (4). 20 is the timeline. A name in a link opens its
 Wikipedia article; names without a link have no article, or none that
 was found.
 
@@ -5726,8 +6001,8 @@ was found.
 - [Anvin, H. Peter](https://en.wikipedia.org/wiki/H._Peter_Anvin): 13.5
 - [Arnold, Ken](https://en.wikipedia.org/wiki/Ken_Arnold): 12.1
 - [Balakrishnan, Hari](https://en.wikipedia.org/wiki/Hari_Balakrishnan): 15.5
-- [Baudot, Émile](https://en.wikipedia.org/wiki/%C3%89mile_Baudot): 2.1, 2.2, 19
-- [Bemer, Bob](https://en.wikipedia.org/wiki/Bob_Bemer): 2.4, 19
+- [Baudot, Émile](https://en.wikipedia.org/wiki/%C3%89mile_Baudot): 2.1, 2.2, 20
+- [Bemer, Bob](https://en.wikipedia.org/wiki/Bob_Bemer): 2.4, 20
 - Ben-Halim, Zeyd: 12.3
 - Bormann, Carsten: 15.2
 - [Brouwer, Andries](https://en.wikipedia.org/wiki/Andries_Brouwer): 13.5
@@ -5737,7 +6012,7 @@ was found.
 - [Curtis, Pavel](https://en.wikipedia.org/wiki/Pavel_Curtis): 12.3
 - da Cruz, Frank: 16.4
 - [de Raadt, Theo](https://en.wikipedia.org/wiki/Theo_de_Raadt): 17.5
-- Dickey, Thomas E.: 9.5, 11.4, 12.3, 14.1, 19
+- Dickey, Thomas E.: 9.5, 11.4, 12.3, 14.1, 20
 - Doelle, Lars: 10.1, 14.2
 - Eklöf, Daniel: 14.6
 - Elhage, Nelson: 17.7
@@ -5786,7 +6061,7 @@ was found.
 - [Tatham, Simon](https://en.wikipedia.org/wiki/Simon_Tatham): 14.5, 18.20
 - [Tatham, Simon](https://en.wikipedia.org/wiki/Simon_Tatham): 14.5, 18.20
 - [Thompson, Ken](https://en.wikipedia.org/wiki/Ken_Thompson): 2.6, 3.1, 13.7
-- tokuhirom: 18.22
+- tokuhirom: 18.22, 19.1
 - Torek, Chris: 4.2
 - [Torvalds, Linus](https://en.wikipedia.org/wiki/Linus_Torvalds): 6.1
 - [Toy, Michael](https://en.wikipedia.org/wiki/Michael_Toy): 12.1
@@ -5818,14 +6093,14 @@ was found.
 
 ## Institutions and companies
 
-- [ANSI](https://en.wikipedia.org/wiki/American_National_Standards_Institute): 1.7, 8.5, 9.2, 9.6, 11.2, 13.4, 14.5, 18.4, 18.21, 19
+- [ANSI](https://en.wikipedia.org/wiki/American_National_Standards_Institute): 1.7, 8.5, 9.2, 9.6, 11.2, 13.4, 14.5, 18.4, 18.21, 20
 - [Apple](https://en.wikipedia.org/wiki/Apple_Inc.): 10.4, 13.9, 14.4
-- [AT&T](https://en.wikipedia.org/wiki/AT%26T): 1.7, 2.2, 3.5, 4.2, 4.5, 5.1, 5.2, 19
+- [AT&T](https://en.wikipedia.org/wiki/AT%26T): 1.7, 2.2, 3.5, 4.2, 4.5, 5.1, 5.2, 20
 - [Bell Labs](https://en.wikipedia.org/wiki/Bell_Labs): 2.6, 3.5, 15.6
 - Charm: 12.5, 18.20
 - [Columbia University](https://en.wikipedia.org/wiki/Columbia_University): 8.5, 16.4
 - [Computer Systems Research Group](https://en.wikipedia.org/wiki/Computer_Systems_Research_Group): 4.1
-- [Datapoint (Computer Terminal Corp.)](https://en.wikipedia.org/wiki/Datapoint): 1.1, 8.1, 19
+- [Datapoint (Computer Terminal Corp.)](https://en.wikipedia.org/wiki/Datapoint): 1.1, 8.1, 20
 - [DEC (Digital Equipment Corp.)](https://en.wikipedia.org/wiki/Digital_Equipment_Corporation): 1.1, 2.7, 3.1, 3.4, 4.3, 5.5, 8.1, 8.2, 8.3, 8.5, 8.6, 8.8, 9.1, 9.3, 9.4, 9.5, 9.6, 10.6, 13.2, 14.1, 18.4, 18.8
 - [Ecma International](https://en.wikipedia.org/wiki/Ecma_International): 9.2
 - [General Electric](https://en.wikipedia.org/wiki/General_Electric): 2.6
@@ -5834,7 +6109,7 @@ was found.
 - [Hazeltine](https://en.wikipedia.org/wiki/Hazeltine_Corporation): 8.3
 - [Helsinki University of Technology](https://en.wikipedia.org/wiki/Helsinki_University_of_Technology): 16.3
 - [Hewlett-Packard](https://en.wikipedia.org/wiki/Hewlett-Packard): 8.1, 8.4
-- [IBM](https://en.wikipedia.org/wiki/IBM): 2.3, 2.4, 2.6, 8.4, 9.4, 10.1, 13.1, 13.4, 13.7, 13.9, 19
+- [IBM](https://en.wikipedia.org/wiki/IBM): 2.3, 2.4, 2.6, 8.4, 9.4, 10.1, 13.1, 13.4, 13.7, 13.9, 20
 - [IEEE](https://en.wikipedia.org/wiki/Institute_of_Electrical_and_Electronics_Engineers): 5.3
 - [IIASA](https://en.wikipedia.org/wiki/International_Institute_for_Applied_Systems_Analysis): 4.2
 - [ISO](https://en.wikipedia.org/wiki/International_Organization_for_Standardization): 1.7, 2.1, 5.3, 8.6, 9.1, 9.2, 10.1, 13.2, 13.3, 13.4, 15.2
@@ -5843,11 +6118,11 @@ was found.
 - [Microsoft](https://en.wikipedia.org/wiki/Microsoft): 13.9, 14.5
 - [MIT](https://en.wikipedia.org/wiki/Massachusetts_Institute_of_Technology): 2.6, 2.7, 13.6, 15.5
 - [NIST / NBS](https://en.wikipedia.org/wiki/National_Institute_of_Standards_and_Technology): 18.12
-- [OpenBSD project](https://en.wikipedia.org/wiki/OpenBSD): 4.6, 15.3, 16.3, 17.5, 17.9, 19
+- [OpenBSD project](https://en.wikipedia.org/wiki/OpenBSD): 4.6, 15.3, 16.3, 17.5, 17.9, 20
 - [suckless.org](https://en.wikipedia.org/wiki/Suckless.org): 14.2
 - [Sun Microsystems](https://en.wikipedia.org/wiki/Sun_Microsystems): 4.5, 8.8
 - [Tektronix](https://en.wikipedia.org/wiki/Tektronix): 8.6, 8.7, 14.1, 14.2
-- [Teletype Corporation](https://en.wikipedia.org/wiki/Teletype_Corporation): 2.2, 19
+- [Teletype Corporation](https://en.wikipedia.org/wiki/Teletype_Corporation): 2.2, 20
 - [Televideo](https://en.wikipedia.org/wiki/TeleVideo): 8.3
 - [The Open Group](https://en.wikipedia.org/wiki/The_Open_Group): 5.5, 12.3, 12.4
 - [TU Berlin](https://en.wikipedia.org/wiki/Technische_Universit%C3%A4t_Berlin): 15.2
@@ -5864,20 +6139,20 @@ was found.
 ## Software
 
 - agg: 18.20
-- [Alacritty](https://en.wikipedia.org/wiki/Alacritty): 9.6, 10.8, 13.10, 13.11, 14.4, 14.6, 18.5, 19
-- [asciinema](https://en.wikipedia.org/wiki/Asciinema): 17.6, 17.9, 18.18, 18.19, 18.20, 19
+- [Alacritty](https://en.wikipedia.org/wiki/Alacritty): 9.6, 10.8, 13.10, 13.11, 14.4, 14.6, 18.5, 20
+- [asciinema](https://en.wikipedia.org/wiki/Asciinema): 17.6, 17.9, 18.18, 18.19, 18.20, 20
 - [bash](https://en.wikipedia.org/wiki/Bash_(Unix_shell)): 1.4, 1.8, 4.2, 7.5, 10.3, 12.6, 18.13, 18.14, 18.15, 18.17, 18.20
 - BRLTTY: 17.8
-- browser_wasi_shim: 18.23
-- [BSD (Berkeley Software Distribution)](https://en.wikipedia.org/wiki/Berkeley_Software_Distribution): 1.2, 1.6, 3.4, 4.1, 4.2, 4.4, 4.5, 4.6, 5.2, 6.4, 7.4, 8.3, 11.1, 11.2, 12.1, 12.3, 12.6, 16.2, 17.1, 17.5, 19
+- browser_wasi_shim: 18.23, 19.7
+- [BSD (Berkeley Software Distribution)](https://en.wikipedia.org/wiki/Berkeley_Software_Distribution): 1.2, 1.6, 3.4, 4.1, 4.2, 4.4, 4.5, 4.6, 5.2, 6.4, 7.4, 8.3, 11.1, 11.2, 12.1, 12.3, 12.6, 16.2, 17.1, 17.5, 20
 - bubblewrap: 17.5
 - [C shell (csh)](https://en.wikipedia.org/wiki/C_shell): 4.2, 4.3, 17.5
 - [conhost / Windows Console](https://en.wikipedia.org/wiki/Windows_Console): 14.5
-- ConPTY: 14.5, 19
+- ConPTY: 14.5, 20
 - Contour: 9.5, 10.7, 10.9, 14.6
 - [CTSS](https://en.wikipedia.org/wiki/Compatible_Time-Sharing_System): 2.6
-- [curses](https://en.wikipedia.org/wiki/Curses_(programming_library)): 11.2, 11.3, 12.1, 12.2, 12.3, 12.4, 12.5, 13.2, 18.10, 19
-- [devpts](https://en.wikipedia.org/wiki/Devpts): 6.4, 19
+- [curses](https://en.wikipedia.org/wiki/Curses_(programming_library)): 11.2, 11.3, 12.1, 12.2, 12.3, 12.4, 12.5, 13.2, 18.10, 20
+- [devpts](https://en.wikipedia.org/wiki/Devpts): 6.4, 20
 - [Emacs](https://en.wikipedia.org/wiki/Emacs): 1.5, 7.3, 10.3, 12.6, 14.7
 - [Emscripten](https://en.wikipedia.org/wiki/Emscripten): 18.23
 - [fish](https://en.wikipedia.org/wiki/Fish_(Unix_shell)): 10.8, 12.6, 18.11, 18.14
@@ -5886,107 +6161,112 @@ was found.
 - [FreeBSD](https://en.wikipedia.org/wiki/FreeBSD): 3.4, 4.5, 4.6, 17.1
 - [FreeType](https://en.wikipedia.org/wiki/FreeType): 13.6, 13.11
 - [getty](https://en.wikipedia.org/wiki/Getty_(Unix)): 1.2, 6.5, 11.3
-- Ghostty: 9.6, 10.4, 10.6, 10.8, 13.8, 13.10, 13.11, 14.4, 14.6, 18.5, 19
+- Ghostty: 9.6, 10.4, 10.6, 10.8, 13.8, 13.10, 13.11, 14.4, 14.6, 18.5, 20
 - [GNOME Terminal](https://en.wikipedia.org/wiki/GNOME_Terminal): 10.1, 14.2
 - [GNU Readline](https://en.wikipedia.org/wiki/GNU_Readline): 12.6
 - [GNU screen](https://en.wikipedia.org/wiki/GNU_Screen): 1.5, 10.2, 11.3, 15.2, 15.3, 16.4, 18.12, 18.14, 18.20
 - [HarfBuzz](https://en.wikipedia.org/wiki/HarfBuzz): 13.11
 - ipbt: 17.6, 18.20
+- irak: 19.1, 19.2, 19.3, 19.5, 19.6
 - [iTerm2](https://en.wikipedia.org/wiki/ITerm2): 10.4, 10.5, 10.6, 10.7, 13.10, 14.4, 15.3
 - kbd: 13.5
 - [Kermit](https://en.wikipedia.org/wiki/Kermit_(protocol)): 8.8, 16.4
-- [kitty](https://en.wikipedia.org/wiki/Kitty_(terminal_emulator)): 1.5, 1.8, 7.3, 9.3, 9.4, 10.4, 10.6, 10.8, 10.9, 11.3, 13.8, 13.10, 13.11, 14.4, 14.6, 15.1, 15.4, 18.5, 18.8, 19
+- [kitty](https://en.wikipedia.org/wiki/Kitty_(terminal_emulator)): 1.5, 1.8, 7.3, 9.3, 9.4, 10.4, 10.6, 10.8, 10.9, 11.3, 13.8, 13.10, 13.11, 14.4, 14.6, 15.1, 15.4, 18.5, 18.8, 20
 - [Konsole](https://en.wikipedia.org/wiki/Konsole): 10.1, 10.2, 10.6, 13.11, 14.2
 - [less](https://en.wikipedia.org/wiki/Less_(Unix)): 14.3, 18.5, 18.8, 18.16
 - libvterm: 9.6, 10.8, 12.5, 14.7
-- [Linux](https://en.wikipedia.org/wiki/Linux): 1.1, 1.2, 1.3, 1.6, 1.8, 2.3, 2.5, 3.4, 4.3, 4.4, 5.1, 5.3, 5.4, 6.1, 6.2, 6.3, 6.4, 6.5, 7.1, 7.6, 7.7, 8.5, 12.3, 13.2, 13.4, 13.5, 13.7, 13.9, 14.5, 17.1, 17.3, 17.5, 17.6, 17.8, 17.9, 18.3, 18.21, 18.23, 19
+- [Linux](https://en.wikipedia.org/wiki/Linux): 1.1, 1.2, 1.3, 1.6, 1.8, 2.3, 2.5, 3.4, 4.3, 4.4, 5.1, 5.3, 5.4, 6.1, 6.2, 6.3, 6.4, 6.5, 7.1, 7.6, 7.7, 8.5, 12.3, 13.2, 13.4, 13.5, 13.7, 13.9, 14.5, 17.1, 17.3, 17.5, 17.6, 17.8, 17.9, 18.3, 18.21, 18.23, 20
 - [mintty](https://en.wikipedia.org/wiki/Mintty): 10.6, 14.5
 - mlterm: 10.6, 13.3, 14.2, 18.6
 - [MoarVM](https://en.wikipedia.org/wiki/MoarVM): 18.22
 - [Mosh](https://en.wikipedia.org/wiki/Mosh_(software)): 15.5
+- mrak: 18.23, 19.1, 19.2, 19.3, 19.5, 19.6, 19.7, 19.8
 - [Multics](https://en.wikipedia.org/wiki/Multics): 2.6, 2.7
-- mutsu: 18.22, 18.23, 18.24, 18.25, 19
-- [ncurses](https://en.wikipedia.org/wiki/Ncurses): 4.1, 10.1, 11.3, 11.4, 12.3, 13.2, 19
+- mutsu: 18.22, 18.23, 18.24, 18.25, 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7, 19.8, 19.9, 20
+- [ncurses](https://en.wikipedia.org/wiki/Ncurses): 4.1, 10.1, 11.3, 11.4, 12.3, 13.2, 20
 - [Neovim](https://en.wikipedia.org/wiki/Neovim): 1.5, 10.6, 10.8, 12.5, 14.7
 - [NetBSD](https://en.wikipedia.org/wiki/NetBSD): 3.4, 4.5, 4.6, 12.4, 12.6
 - [NetHack](https://en.wikipedia.org/wiki/NetHack): 17.6, 18.20
 - [OpenSSH](https://en.wikipedia.org/wiki/OpenSSH): 16.3
 - [Plan 9](https://en.wikipedia.org/wiki/Plan_9_from_Bell_Labs): 3.5, 13.7, 15.6
 - [PuTTY](https://en.wikipedia.org/wiki/PuTTY): 10.5, 14.5
-- [Raku](https://en.wikipedia.org/wiki/Raku_(programming_language)): 17.2, 17.8, 18.1, 18.2, 18.3, 18.4, 18.8, 18.9, 18.15, 18.19, 18.21, 18.22, 18.23, 18.24
-- raku++: 18.22, 19
+- [Raku](https://en.wikipedia.org/wiki/Raku_(programming_language)): 17.2, 17.8, 18.1, 18.2, 18.3, 18.4, 18.8, 18.9, 18.15, 18.19, 18.21, 18.22, 18.23, 18.24, 19.1, 19.2, 19.9
+- raku++: 18.22, 20
 - [Rakudo](https://en.wikipedia.org/wiki/Rakudo): 18.1, 18.15, 18.22, 18.24
-- reptyr: 17.7, 17.9, 19
-- [Rogue](https://en.wikipedia.org/wiki/Rogue_(video_game)): 12.1, 19
+- reptyr: 17.7, 17.9, 20
+- [Rogue](https://en.wikipedia.org/wiki/Rogue_(video_game)): 12.1, 20
 - [rxvt / rxvt-unicode](https://en.wikipedia.org/wiki/Rxvt): 10.1, 10.2, 10.4, 13.6, 14.2
 - [S-Lang](https://en.wikipedia.org/wiki/S-Lang): 12.5
 - [script](https://en.wikipedia.org/wiki/Script_(Unix)): 1.5, 17.6, 17.9, 18.13, 18.18, 18.20, 18.22
 - socat: 18.15, 18.24
-- [SSH](https://en.wikipedia.org/wiki/Secure_Shell): 4.5, 10.4, 11.3, 14.5, 14.6, 16.2, 16.3, 17.7, 18.7, 19
+- [SSH](https://en.wikipedia.org/wiki/Secure_Shell): 4.5, 10.4, 11.3, 14.5, 14.6, 16.2, 16.3, 17.7, 18.7, 20
 - st: 14.2
 - [strace](https://en.wikipedia.org/wiki/Strace): 17.6, 17.9
-- [STREAMS](https://en.wikipedia.org/wiki/STREAMS): 1.3, 3.5, 5.2, 19
+- [STREAMS](https://en.wikipedia.org/wiki/STREAMS): 1.3, 3.5, 5.2, 20
+- [Svelte](https://en.wikipedia.org/wiki/Svelte): 19.1
 - svg-term-cli: 18.20
 - [System III](https://en.wikipedia.org/wiki/UNIX_System_III): 5.1
-- [System V](https://en.wikipedia.org/wiki/UNIX_System_V): 1.3, 3.5, 4.2, 4.4, 5.1, 5.2, 5.3, 5.4, 11.2, 12.2, 12.3, 12.4, 19
+- [System V](https://en.wikipedia.org/wiki/UNIX_System_V): 1.3, 3.5, 4.2, 4.4, 5.1, 5.2, 5.3, 5.4, 11.2, 12.2, 12.3, 12.4, 20
 - [telnet](https://en.wikipedia.org/wiki/Telnet): 1.5, 4.4, 16.1, 16.2
 - [Terminal.app](https://en.wikipedia.org/wiki/Terminal_(macOS)): 14.4
 - termtosvg: 18.20
 - tic, infocmp, tput, toe: 11.2, 11.3, 12.3
-- [tmux](https://en.wikipedia.org/wiki/Tmux): 1.5, 1.8, 7.3, 9.3, 10.4, 10.6, 11.3, 14.4, 15.3, 15.4, 17.5, 17.7, 18.1, 18.5, 18.7, 18.8, 18.11, 18.13, 18.14, 18.16, 18.22, 19
-- [ttyrec](https://en.wikipedia.org/wiki/Ttyrec): 17.6, 17.9, 18.20, 18.25, 19
-- tuios: 1.5, 14.7, 15.4, 17.5, 18.1, 18.4, 18.5, 18.13, 18.14, 18.15, 18.16, 18.17, 18.19, 18.20, 18.22, 18.23, 18.24, 18.25, 19
-- [Unix (Research editions)](https://en.wikipedia.org/wiki/Research_Unix): 1.2, 1.3, 2.5, 3.2, 3.3, 3.4, 3.5, 4.1, 4.3, 5.2, 19
+- [tmux](https://en.wikipedia.org/wiki/Tmux): 1.5, 1.8, 7.3, 9.3, 10.4, 10.6, 11.3, 14.4, 15.3, 15.4, 17.5, 17.7, 18.1, 18.5, 18.7, 18.8, 18.11, 18.13, 18.14, 18.16, 18.22, 20
+- [ttyrec](https://en.wikipedia.org/wiki/Ttyrec): 17.6, 17.9, 18.20, 18.25, 20
+- tuios: 1.5, 14.7, 15.4, 17.5, 18.1, 18.4, 18.5, 18.13, 18.14, 18.15, 18.16, 18.17, 18.19, 18.20, 18.22, 18.23, 18.24, 18.25, 19.4, 19.5, 19.6, 19.7, 19.8, 19.9, 20
+- tuios-web: 18.23, 19.5
+- [Unix (Research editions)](https://en.wikipedia.org/wiki/Research_Unix): 1.2, 1.3, 2.5, 3.2, 3.3, 3.4, 3.5, 4.1, 4.3, 5.2, 20
 - [util-linux](https://en.wikipedia.org/wiki/Util-linux): 6.5, 17.6, 18.18
 - v86: 18.23
-- VHS (Charm): 18.20, 18.25, 19
+- VHS (Charm): 18.20, 18.25, 20
 - [vi / vim](https://en.wikipedia.org/wiki/Vi_(text_editor)): 4.1, 7.3, 7.7, 8.3, 10.3, 10.4, 11.1, 11.2, 12.6, 13.10, 14.3, 14.7, 18.5, 18.8, 18.12, 18.17, 18.22, 18.23
 - [VS Code](https://en.wikipedia.org/wiki/Visual_Studio_Code): 14.7
 - VTE: 10.1, 10.2, 10.4, 10.5, 10.9, 13.11, 14.2
 - WezTerm: 10.4, 10.6, 10.8, 13.8, 13.10, 13.11, 14.4, 14.6, 15.4
 - [Windows Terminal](https://en.wikipedia.org/wiki/Windows_Terminal): 9.6, 10.4, 10.6, 10.9, 13.3, 13.10, 13.11, 14.5
 - [WSL](https://en.wikipedia.org/wiki/Windows_Subsystem_for_Linux): 14.5
-- [X Window System](https://en.wikipedia.org/wiki/X_Window_System): 10.2, 13.6, 13.11, 14.1, 14.2, 19
-- [xterm](https://en.wikipedia.org/wiki/Xterm): 1.1, 1.5, 2.4, 4.5, 5.5, 7.3, 8.2, 8.7, 9.3, 9.4, 9.5, 9.7, 10.1, 10.2, 10.3, 10.4, 10.6, 10.8, 11.2, 11.3, 11.4, 12.3, 12.5, 13.3, 13.6, 13.7, 13.10, 14.1, 14.2, 14.3, 14.7, 15.5, 18.5, 18.6, 18.8, 18.9, 18.18, 18.19, 18.20, 18.23, 19
+- [X Window System](https://en.wikipedia.org/wiki/X_Window_System): 10.2, 13.6, 13.11, 14.1, 14.2, 20
+- [xterm](https://en.wikipedia.org/wiki/Xterm): 1.1, 1.5, 2.4, 4.5, 5.5, 7.3, 8.2, 8.7, 9.3, 9.4, 9.5, 9.7, 10.1, 10.2, 10.3, 10.4, 10.6, 10.8, 11.2, 11.3, 11.4, 12.3, 12.5, 13.3, 13.6, 13.7, 13.10, 14.1, 14.2, 14.3, 14.7, 15.5, 18.5, 18.6, 18.8, 18.9, 18.18, 18.19, 18.20, 18.23, 19.4, 19.5, 20
 - xterm-pty: 18.23
-- xterm.js: 14.7, 18.20, 18.23
+- xterm.js: 14.7, 18.20, 18.23, 19.4, 19.5
 - Zellij: 15.4
 - [zsh](https://en.wikipedia.org/wiki/Z_shell): 1.4, 10.3, 10.4, 12.6, 18.11, 18.14, 18.15, 18.18
 
 ## Standards and specifications
 
-- [ANSI X3.4 (ASCII)](https://en.wikipedia.org/wiki/ASCII): 2.1, 2.4, 2.5, 8.4, 9.1, 13.7, 16.1, 18.21, 19
-- [ANSI X3.64](https://en.wikipedia.org/wiki/ANSI_escape_code): 1.7, 8.5, 9.2, 19
-- asciicast: 17.6, 18.18, 18.19, 18.20, 19
+- [ANSI X3.4 (ASCII)](https://en.wikipedia.org/wiki/ASCII): 2.1, 2.4, 2.5, 8.4, 9.1, 13.7, 16.1, 18.21, 20
+- [ANSI X3.64](https://en.wikipedia.org/wiki/ANSI_escape_code): 1.7, 8.5, 9.2, 20
+- asciicast: 17.6, 18.18, 18.19, 18.20, 20
+- COOP and COEP: 18.23, 19.5
 - [CP437](https://en.wikipedia.org/wiki/Code_page_437): 13.4
 - [DEC Special Graphics](https://en.wikipedia.org/wiki/DEC_Special_Graphics): 8.5, 9.1, 13.2
-- [ECMA-35 / ISO 2022](https://en.wikipedia.org/wiki/ISO%2FIEC_2022): 2.1, 9.1, 13.2, 13.3, 19
-- [ECMA-48 / ISO 6429](https://en.wikipedia.org/wiki/ANSI_escape_code): 1.7, 5.5, 6.2, 9.2, 9.3, 9.4, 9.5, 10.1, 15.2, 19
+- [ECMA-35 / ISO 2022](https://en.wikipedia.org/wiki/ISO%2FIEC_2022): 2.1, 9.1, 13.2, 13.3, 20
+- [ECMA-48 / ISO 6429](https://en.wikipedia.org/wiki/ANSI_escape_code): 1.7, 5.5, 6.2, 9.2, 9.3, 9.4, 9.5, 10.1, 15.2, 20
 - FIPS 86: 9.2
 - [ISO 8859](https://en.wikipedia.org/wiki/ISO%2FIEC_8859): 8.6, 13.4, 13.6
 - [ITA2 (Baudot–Murray)](https://en.wikipedia.org/wiki/Baudot_code): 2.1
-- JSPI: 18.23
+- JSPI: 19.7, 19.9
 - kitty graphics protocol: 9.3, 10.6, 14.6
 - kitty keyboard protocol: 1.8, 7.3, 10.8, 11.3, 15.1
 - OSC 52 clipboard: 9.7, 10.4, 18.7
-- OSC 8 hyperlinks: 9.5, 10.5, 19
-- [POSIX](https://en.wikipedia.org/wiki/POSIX): 1.6, 2.5, 3.3, 3.4, 4.2, 4.5, 4.6, 5.3, 5.5, 7, 13.8, 14.5, 18.23, 19
+- OSC 8 hyperlinks: 9.5, 10.5, 20
+- [POSIX](https://en.wikipedia.org/wiki/POSIX): 1.6, 2.5, 3.3, 3.4, 4.2, 4.5, 4.6, 5.3, 5.5, 7, 13.8, 14.5, 18.23, 20
 - [PSF (PC Screen Font)](https://en.wikipedia.org/wiki/PC_Screen_Font): 6.2, 13.5
-- [ReGIS](https://en.wikipedia.org/wiki/ReGIS): 8.5, 8.6, 10.6, 19
+- [ReGIS](https://en.wikipedia.org/wiki/ReGIS): 8.5, 8.6, 10.6, 20
 - RFC 4254 (SSH): 16.3
 - RFC 854 (Telnet): 16.1
 - RFC 89: 2.7
-- [RS-232](https://en.wikipedia.org/wiki/RS-232): 2.3, 19
-- [Single UNIX Specification](https://en.wikipedia.org/wiki/Single_UNIX_Specification): 1.2, 4.4, 4.6, 5.4, 6.4, 12.4, 19
+- [RS-232](https://en.wikipedia.org/wiki/RS-232): 2.3, 20
+- [Single UNIX Specification](https://en.wikipedia.org/wiki/Single_UNIX_Specification): 1.2, 4.4, 4.6, 5.4, 6.4, 12.4, 20
 - [Sixel](https://en.wikipedia.org/wiki/Sixel): 8.6, 9.3, 10.6, 13.3, 14.2, 14.5
 - T.416 (ITU-T): 9.4, 10.1
-- [termcap](https://en.wikipedia.org/wiki/Termcap): 1.7, 4.1, 8.3, 11.1, 11.2, 12.1, 19
-- [terminfo](https://en.wikipedia.org/wiki/Terminfo): 1.7, 10.1, 11.1, 11.2, 11.3, 11.4, 12.2, 12.3, 12.5, 13.2, 14.3, 18.5, 19
-- [termios](https://en.wikipedia.org/wiki/POSIX_terminal_interface): 1.4, 2.3, 2.5, 3.3, 4.3, 4.6, 5.1, 5.2, 5.3, 6.3, 7.2, 7.6, 7.7, 16.3, 17.3, 18.1, 18.2, 18.3, 18.22, 19
+- [termcap](https://en.wikipedia.org/wiki/Termcap): 1.7, 4.1, 8.3, 11.1, 11.2, 12.1, 20
+- [terminfo](https://en.wikipedia.org/wiki/Terminfo): 1.7, 10.1, 11.1, 11.2, 11.3, 11.4, 12.2, 12.3, 12.5, 13.2, 14.3, 18.5, 20
+- [termios](https://en.wikipedia.org/wiki/POSIX_terminal_interface): 1.4, 2.3, 2.5, 3.3, 4.3, 4.6, 5.1, 5.2, 5.3, 6.3, 7.2, 7.6, 7.7, 16.3, 17.3, 18.1, 18.2, 18.3, 18.22, 20
 - [Unicode](https://en.wikipedia.org/wiki/Unicode): 10.6, 13.2, 13.5, 13.6, 13.7, 13.8, 13.10, 14.2, 17.8, 18.1, 18.8, 18.21
-- [UTF-8](https://en.wikipedia.org/wiki/UTF-8): 6.2, 7.3, 7.6, 9.1, 9.3, 10.2, 12.3, 13.2, 13.6, 13.7, 17.8, 18.1, 18.9, 18.11, 18.17, 18.18, 18.24, 18.25, 19
-- WASI: 18.23
-- [WebAssembly](https://en.wikipedia.org/wiki/WebAssembly): 14.7, 15.4, 18.22, 18.23, 18.24, 18.25
+- [UTF-8](https://en.wikipedia.org/wiki/UTF-8): 6.2, 7.3, 7.6, 9.1, 9.3, 10.2, 12.3, 13.2, 13.6, 13.7, 17.8, 18.1, 18.9, 18.11, 18.17, 18.18, 18.24, 18.25, 20
+- WASI: 18.23, 19.7
+- [WebAssembly](https://en.wikipedia.org/wiki/WebAssembly): 14.7, 15.4, 18.22, 18.23, 18.24, 18.25, 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7, 19.9
 - X/Open Curses: 5.5, 12.4
 - [XLFD](https://en.wikipedia.org/wiki/X_logical_font_description): 13.6
 

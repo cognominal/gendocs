@@ -491,8 +491,36 @@ there are two emulators in the tab: tuios's own, which keeps each
 pane's screen, and xterm.js, which draws what tuios composes.
 
 `tuios-web` is a different program: a server that runs the native
-tuios on real ptys and sends its output to a browser over a
-WebSocket. Only `tuios-wasm` runs in the tab alone.
+tuios on real ptys and sends its output to a browser, over
+WebTransport or a WebSocket, to xterm.js. Its panes run real
+programs, but it needs a machine that keeps it running. Exposed
+beyond localhost it also needs TLS (`--auto-tls`, or `--cert` and
+`--key`) and a password (`--random-password`, `--password-file` or
+`TUIOS_WEB_PASSWORD`): on a LAN address it refuses to start without
+both unless told `--insecure` and `--no-auth`. A static host such as
+GitHub Pages cannot run it.
+
+Only `tuios-wasm` runs in the tab alone, and a static host is all it
+needs. `cmd/tuios-wasm/build.sh out/` writes plain files into `out/`:
+
+- `tuios.wasm.br` and `tuios.wasm.gz`, the program compressed (raw,
+  it is over 25 MiB, Cloudflare's limit for one file);
+- `wasm_exec.js`, Go's loader;
+- `webterm.js` and its CSS, sip's bundle of xterm.js;
+- the fonts, JetBrains Mono cut down to the glyphs tuios draws;
+- `lessons.json`, `manifest.json` and `index.html`.
+
+A server that sets `Content-Encoding` answers a request for
+`tuios.wasm` with one of the compressed files. GitHub Pages cannot,
+so the page finds no `tuios.wasm`, fetches `tuios.wasm.gz` and
+unpacks it itself with a `DecompressionStream`. That is how
+GitHub Pages can serve tuios-wasm the way it serves mrak's demo site
+(below).
+
+The price is the panes. They run no real program, only webshell's
+toy shell and its table of Go commands (`ls`, `cd`, `help` and the
+rest). Part 19 adds to that table one command that is a real
+language.
 
 #### mutsu: a language with no terminal
 
@@ -569,81 +597,8 @@ nothing under them: each call to the system fails cleanly. The one
 has a kernel's worth of plumbing and toy programs; the other has a
 real language and no plumbing.
 
-#### A plan for mrak
-
-mrak is rak on mutsu: the rak language, which mixes Raku with shell
-syntax, parsed by mutsu's Rust parser. Its demo site already runs
-mutsu's wasm in a worker, with one export added, `forceRakMode()`,
-which turns the interpreter into mrak. Its shell runtime (redirection,
-pipelines, the formatter) is rak's own Raku code, run as source. That
-runtime is what has nothing to stand on in a browser: it calls `run`,
-`open` and `dir`, and the probe shows what they do there.
-
-The plan is in three steps, each useful alone. The first uses only
-what tuios and mutsu already have.
-
-**A. mrak as a tuios-wasm command.** Add `mrak` to webshell's
-command table. Like the event sink, it is a function variable that
-`main_js.go` sets, so webshell stays pure Go and its native tests
-keep running. The function hands a line to a JavaScript function,
-which posts it to a worker running `Repl` after `forceRakMode()`,
-and waits for the answer. A call from Go to JavaScript must not
-wait inside a `js.FuncOf` callback, because that deadlocks Go's
-event loop; the command waits on a channel in its own goroutine, and
-the callback only sends the answer down it. `mrak -e CODE` runs a
-program. `mrak` alone runs a session: webshell's line editor reads
-the lines, `incomplete` from `evalLine` chooses the continuation
-prompt, and the output arrives one line of input at a time. Ctrl-C
-terminates the worker and starts a new one. The demo site's own
-REPL view does this today without the panes, the file rail and
-tuios's layouts.
-
-**B. Standard streams and files.** Three changes to mutsu-wasm,
-each behind its `wasm` feature:
-
-- **Streaming output.** A callback for stdout and one for stderr in
-  place of the string collected at the end. The worker posts each
-  piece to tuios, so a long loop shows its lines as it prints them.
-- **Files.** Each run carries the files of the directory it starts
-  in, and returns the ones it wrote, which webshell applies and
-  announces with `files.changed`. This is copy-in, copy-out, the way
-  a batch job sees a disk. A file a program reaches by a computed
-  path is missing; a live view would need a synchronous call from
-  the worker into tuios, which is what the next point is about.
-- **Input.** A program that reads `$*IN` while it runs needs a read
-  that waits. A worker can wait with `Atomics.wait` on a
-  `SharedArrayBuffer`, but that needs the COOP and COEP headers
-  again. A service worker that adds them (`coi-serviceworker`) works
-  on GitHub Pages, at the cost of a reload on the first visit. The
-  other way is JSPI (JavaScript Promise Integration), standardised
-  in 2025, which lets synchronous wasm suspend on a JavaScript
-  promise [59]. Chrome has shipped it since version 137; Firefox
-  turns it on by default from 153. Until both can be relied on,
-  input that is known in advance is enough for pipelines:
-  `ls | mrak -e '...'` gives mrak the output of `ls` as its whole
-  stdin.
-
-Another way to get these is to build mutsu for WASI
-(`wasm32-wasip1`) and run it under `browser_wasi_shim` [57]. Rust's
-`std::fs` and `std::io` then work unchanged, `fd_write` streams the
-output, and the shim's in-memory directory is the copy that is
-carried in and out. It is the less code of the two, but it leaves
-`wasm-bindgen`, which mutsu's site and npm package depend on, and
-nobody has yet built mutsu for that target.
-
-**C. Processes.** In mrak a pipeline runs its commands with `run`
-and `Proc`. In the browser, `run` would ask the host to run one of
-webshell's commands, with a `TTY` that captures what it prints, and
-return its output and status. When mrak's code waits for the
-result, the call is synchronous again, so it needs the waiting of B.
-Until then the direction can be turned round: webshell parses the
-pipeline, runs its own commands, and gives mrak only its own stage,
-with the input already known.
-
-After A, mrak runs in a pane next to tuios's fake shell. After B it
-reads and writes the same files as `ls` and `cat`. After C,
-`ls | grep go` in rak syntax works in the tab, with the commands
-coming from webshell and the language from mutsu.
+Part 19 asks what can be built from the two: mrak, rak on mutsu, in
+a browser tab, served from a static folder or from a server.
 
 ### 18.24 Pitfalls
 
