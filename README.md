@@ -12,6 +12,7 @@ my own instruction.
 | Document | Theme | Summary |
 |---|---|---|
 | [`bindings.md`](bindings.md) | Desktop | Compares window and workspace bindings in Omarchy 4.5, LazyVim, and tuios. Also explains the Omarchy → Ghostty → tuios → LazyVim key-routing stack, includes Ghostty's effective bindings, and calls out the collisions between layers. |
+| [`workflow.pdf`](workflow.pdf) | Desktop | My daily workflow, formalized: Omarchy, tuios, worktrees in `~/wt`, the `tuios-workspace-dev` launcher (harness, LazyVim, lazygit, zsh or irak), agents and their shared rules file, when to use btop instead of htop, zsh, and `~/bin`. Each chapter ends with improvements, done or proposed, and a cheat sheet closes it. Typst sources in [`workflow/`](workflow/). |
 | [`minimize.md`](minimize.md) | Desktop | How Omarchy 4.5 emulates window minimization: the window is parked on `special:minimized`, the dock restores it, and there is no stock restore key. Covers the local keyboard restore, scripting, and caveats. |
 | [`bootloaders.md`](bootloaders.md) | Systems | A history of Linux bootloaders, x86-centric but covering non-x86 and embedded loaders: LILO, GRUB, SYSLINUX, EFI/UEFI, and where boot has ended up. Includes a timeline and boot-chain comparison. |
 | [`term.md`](term.md) | Systems | A tutorial of about 20,000 lines on Unix terminals, PTYs and pipes: concepts (fds, pipes, the line discipline, job control, escape sequences), then C, Raku, Rust and Go chapters with ecosystem, build and run notes and tested programs (Charm's Bubble Tea and Wish for Go), projects (`script`, `expect`, a mini `tmux`), exercises with solutions, and appendices. |
@@ -28,8 +29,8 @@ my own instruction.
 
 ## How the PDFs are built
 
-Three documents here are built from sources: `tty.pdf`, `cosmology.pdf`
-and the two editions of `AI-papers/AI-PAPER`. The other PDFs in
+Four documents here are built from sources: `tty.pdf`, `cosmology.pdf`,
+`workflow.pdf` and the two editions of `AI-papers/AI-PAPER`. The other PDFs in
 `AI-papers/` are the papers themselves, downloaded.
 
 ### tty.pdf
@@ -103,6 +104,12 @@ then compiles `main.typ` with Typst. `main.typ` includes
 figures. `snfit.py` is the Pantheon+ supernova fit that the text
 reports. It is run by hand on the Pantheon+ data file, which is not
 kept here.
+
+### workflow.pdf
+
+Run `workflow/build.py` with the command in its docstring
+(`mise x uv -- uv run --no-project --with typst python -I build.py`). It
+compiles `workflow/main.typ`, a single file, into `workflow.pdf`.
 
 ### AI-papers/AI-PAPER.pdf and AI-PAPER.ru.pdf
 
