@@ -153,10 +153,8 @@ of `omarchy-*` commands. I keep its defaults and override a few keys in
 
 == To improve
 
-- #proposed Give #kbd("ALT+1…9") back to tuios in Ghostty
-  (`keybind = alt+1=unbind`, ... in `~/.config/ghostty/config`). Today
-  Ghostty takes them, so switching launcher workspaces needs the tuios
-  prefix (#kbd("ALT+SPACE") #kbd("w") #kbd("2")) or #kbd("ALT+TAB").
+- #done #kbd("ALT+1…9") reach tuios in Ghostty: Ghostty does not take
+  them, so they switch tuios workspaces directly.
 - #done #kbd("SUPER+N") runs `tuios-workspace-dev`.
 
 // ---------------------------------------------------------------- 3
@@ -172,7 +170,7 @@ client (in Ghostty) shows one session at a time.
   columns: (auto, 1fr),
   [Level], [What it is],
   [session], [a set of workspaces, often one per worktree (`REPO-BRANCH`); switch with #kbd("ALT+A")],
-  [workspace], [nine per session, numbered and nameable; #kbd("ALT+1…9") (see the Ghostty clash)],
+  [workspace], [nine per session, numbered and nameable; #kbd("ALT+1…9")],
   [window/pane], [a terminal; tiled, split, zoomed, minimized; has a name and an agent state],
 )
 
@@ -404,8 +402,8 @@ tuios switch-session $s
 ```
 
 Moving between the "tabs": #kbd("ALT+TAB") / #kbd("ALT+SHIFT+TAB") cycle
-workspaces (Hyprland forwards them to tuios). #kbd("ALT+1…4") work once
-Ghostty stops taking them. Without that, use #kbd("ALT+SPACE") #kbd("w") #kbd("N").
+workspaces (Hyprland forwards them to tuios), and #kbd("ALT+1…4") jump
+straight to one. #kbd("ALT+SPACE") #kbd("w") #kbd("N") also works.
 
 // ---------------------------------------------------------------- 6
 = LazyVim
@@ -651,7 +649,7 @@ real state again.
   [9], [Delete dead `~/bin` scripts and files], [#pending],
   [10], [Delete `~/wt/scratch-repo`, `~/wt/test`, the tuios/claude `.bak` files], [#pending],
   [11], [Fix `eff` vs `ff`], [#pending],
-  [12], [Ghostty: give #kbd("ALT+1…9") to tuios], [#proposed],
+  [12], [#kbd("ALT+1…9") reach tuios in Ghostty (never blocked)], [#done],
   [13], [Version `~/.zshrc`; irak on `PATH`], [#proposed],
   [14], [Commit or discard the ~190 pending changes in `~/.config`], [#proposed],
   [15], [`init.defaultBranch = main`], [#proposed],
