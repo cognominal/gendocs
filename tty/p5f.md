@@ -47,6 +47,58 @@ Three pages are involved:
 shapes, a plain page beside mutsu's and a view of an application.
 What follows holds for both.
 
+#### Web Workers
+
+A **Web Worker** is a script that the browser runs on a thread of
+its own, beside the page. A page has one main thread, which runs its
+JavaScript and also lays out, paints and handles every click and
+key. A long computation there freezes the page; in a worker it
+freezes nothing. A worker has its own global scope, with no `window`
+and no DOM, so it cannot touch the page. It talks to the page only
+by messages: `postMessage` on one side, `onmessage` on the other,
+with the data copied (or transferred) and never shared. The page can
+kill it at any moment with `worker.terminate()`, even in the middle
+of a loop.
+
+This is the kind called a *dedicated* worker, owned by one page.
+There are two others: a *shared* worker, which several pages of one
+site can talk to, and a *service worker*, which sits between a site
+and the network and answers its requests; `coi-serviceworker` (19.5)
+is one of those, and runs no code of the page's.
+
+mutsu's REPL page uses a worker this way [52]:
+
+- `WorkerClient` (`site/assets/worker-client.js`) starts
+  `wasm-worker.js` as a module worker. Each request is a message
+  with an `id` and an `action`: `boot`, `reset`, or code to run with
+  `mode` `line` or `block`.
+- The worker answers `boot` by loading `mutsu.js` and its wasm and
+  making one `Repl`. A line goes to `evalLine`, a block to
+  `evalBlock`, and the result goes back as one message: output,
+  value and whether the input is incomplete.
+- If the code throws, the worker answers with the error and closes
+  itself. If no answer comes in 30 seconds, the client terminates
+  the worker ("Execution timed out"). Either way the next request
+  boots a new worker, with a new interpreter: the session's
+  variables are gone.
+
+The worker is what makes the page safe. wasm cannot be interrupted
+from outside: an endless loop in Raku is an endless loop in the wasm
+code, and only terminating its thread stops it. Each worker also
+owns its own wasm instance, with its own memory and Rust globals, so
+a trapped or poisoned interpreter is thrown away whole. That is why
+`site-mrak` runs mrak and plain Raku in two workers: `forceRakMode()`
+sets a global flag, and only a separate instance keeps it from
+the other.
+
+What a worker does not give is a second thread to mutsu. Inside the
+worker the wasm still has one thread, the worker's, and
+`std::thread::spawn` traps (18.23). And since nothing is shared, a
+worker cannot stop and wait for the page to answer. That needs
+memory shared between them, `SharedArrayBuffer`, which needs the
+headers of 19.5; it is why a program in a worker cannot read
+`$*IN` while it runs (19.7).
+
 ### 19.2 irak without TEM
 
 irak has two ways to talk to a terminal. **TEM**, terminal editor

@@ -198,6 +198,7 @@ TERMS = [
 (ST, "WebAssembly", r"WebAssembly|\bwasm\b", "WebAssembly"),
 (ST, "WASI", r"\bWASI\b", None),
 (ST, "JSPI", r"\bJSPI\b", None),
+(ST, "Web Workers", r"Web Worker", "Web worker"),
 (ST, "COOP and COEP", r"\bCOOP\b|\bCOEP\b", None),
 (ST, "ANSI X3.4 (ASCII)", r"\bASCII\b", "ASCII"),
 (ST, "ANSI X3.64", r"X3\.64", "ANSI escape code"),
