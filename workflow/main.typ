@@ -343,7 +343,7 @@ tuios-workspace-dev [--harness H] [--shell S] [--no-attach] [--new] [--yes] [BRA
 #table(
   columns: (auto, auto, 1fr),
   [Workspace], [Name], [Runs, in the worktree],
-  [1], [`omp` (or H)], [`tuios start-agent H`: waits until the agent is at its prompt],
+  [1], [`claude` (or H)], [`tuios start-agent H`: waits until the agent is at its prompt],
   [2], [`nvim`], [`nvim .` (LazyVim)],
   [3], [`lg`], [`lazygit`],
   [4], [`zsh` or `irak`], [the session's first shell; for irak, `./rak` is typed into it],
@@ -356,14 +356,15 @@ tuios-workspace-dev [--harness H] [--shell S] [--no-attach] [--new] [--yes] [BRA
   checkout is (re)opened (below). Run elsewhere, as from SUPER+N, or with
   `--new`, a prompt asks for it. A new branch starts from the main
   checkout's current branch.
-- *Harness:* `--harness omp` by default (DeepSeek through OpenRouter),
-  `claude` for Claude Code, or `codex`, `pi`, or any program, with
-  arguments: `--harness "codex --model o5"`. `TWD_HARNESS` changes the default.
+- *Harness:* Claude Code by default; `--harness omp` for omp (DeepSeek
+  through OpenRouter), or `codex`, `pi`, or any program. `TWD_HARNESS`
+  changes the default. A reopened session keeps the harness it had.
 - *Shell:* `--shell auto` picks irak in `cognominal---rak` worktrees, zsh
   elsewhere. irak runs the worktree's own `./rak` if it is built, else the
   one in `~/wt/cognominal---rak/rak`. Leaving irak drops back to zsh.
-- *Attach:* from a pane, the current client switches to the new session.
-  From the desktop, an attached client switches, or Ghostty opens on it.
+- *Attach:* from a tuios pane, the current client switches to the new
+  session. From another terminal, tuios attaches in that terminal. From the
+  desktop (SUPER+N), an attached client switches, or Ghostty opens on it.
   `--no-attach` leaves it detached (useful for agents and tests).
 
 == With #kbd("SUPER+N")
@@ -395,8 +396,8 @@ panes were closed or moved, or to restart a stuck agent with its tools.
 Examples:
 
 ```sh
-tuios-workspace-dev fix-heredoc                  # omp, irak if in rak
-tuios-workspace-dev --harness claude new-sigils  # Claude Code
+tuios-workspace-dev fix-heredoc                  # Claude, irak if in rak
+tuios-workspace-dev --harness omp docs-links     # omp (DeepSeek)
 tuios-workspace-dev --shell zsh docs-typo
 ```
 
@@ -460,8 +461,8 @@ LazyVim's leader is plain #kbd("SPACE").
   [codex (`cy`), opencode (`c`)], [their own], [second opinions; rarely],
 )
 
-The launcher defaults to omp, so a new session is cheap until I choose
-otherwise. Switching up is `--harness claude`, or `cx` in the zsh workspace.
+The launcher defaults to Claude Code. For cheap work, start the session
+with `--harness omp`, or run `omp` in the zsh workspace.
 
 == One rules file for every agent
 
