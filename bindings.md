@@ -20,6 +20,7 @@ own vocabulary. Some notes are about my personal/local configuration.
 | | Focus by direction | `SUPER+←/→/↑/↓`. | `<C-h>`, `<C-j>`, `<C-k>`, `<C-l>`. | Window mode `h/j/k/l` (`h`/`l` snap or focus; `j`/`k` focus). |
 | | Cycle windows | `ALT+TAB` / `ALT+SHIFT+TAB` (stock). | `<C-w>w` (Vim built-in); buffers use `<S-h>` / `<S-l>`. | Window mode `Tab` / `Shift+Tab`; prefix `alt+space n` / `alt+space p`; terminal mode `alt+n` / `alt+p`. |
 | | Move / swap window | `SUPER+SHIFT+←/→/↑/↓`. | `<leader>w` then `H/J/K/L` (which-key proxy to `<C-w>H/J/K/L`). | Window mode `H/J/K/L` or `Ctrl+←/→/↑/↓`. |
+| | Move window to monitor / scratchpad | `SUPER+SHIFT+CTRL+←/→/↑/↓` moves the window to the adjacent monitor; `SUPER+ALT+S` sends it to the scratchpad; `SUPER+SHIFT+grave` to the Quake console. | No monitor concept; `<C-w>T` detaches a split into a new tab. | No monitor concept; use workspaces (row below). |
 | | Resize | `SUPER+MINUS` / `SUPER+EQUAL` horizontally; add `SHIFT` for vertical. | `<C-←/→/↑/↓>` adjusts by two rows/columns. | Window mode `[` / `]` / `{` / `}`, and `<` / `>` for master width; `alt+space =` equalizes. |
 | | Fullscreen / zoom | `SUPER+F` true fullscreen; `SUPER+ALT+F` maximized. | `<leader>wm` zoom; `<leader>uz` zen mode. | Window mode `z` or `alt+space z`; `f` snaps fullscreen. |
 | **Workspaces / tabs** | Switch to N | `SUPER+1…9`, `SUPER+0` for workspace 10. Ten slots per monitor. | `gt` / `gT` (Vim built-in), or `Ngt` for tab N. LazyVim adds no number map. | `Alt+1…9`; prefix `alt+space w 1…9`. Nine workspaces per session. |
