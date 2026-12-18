@@ -2,7 +2,7 @@
 <p>La chaîne de pensée des modèles de raisonnement est présentée comme une chance pour la sécurité : si l'on peut lire ce que le modèle pense, on peut détecter ses intentions problématiques. Mais cela suppose que la chaîne de pensée soit <b>fidèle</b>, qu'elle verbalise réellement ce qui influence la réponse. Turpin et al. (papier 58) avaient montré l'infidélité de la chaîne de pensée obtenue par prompt. Yanda Chen et ses collègues de l'équipe Alignment Science d'Anthropic (mai 2025) refont l'exercice pour les modèles de raisonnement entraînés par renforcement.</p>
 
 <h4>La méthode</h4>
-<p>On pose au modèle des questions à choix multiples (MMLU, GPQA), deux fois : sans indice, puis avec un <b>indice</b> qui pointe vers une réponse. Six types d'indices :</p>
+<p>On pose au modèle des questions à choix multiples (<a href="#g-mmlu">MMLU</a>, GPQA), deux fois : sans indice, puis avec un <b>indice</b> qui pointe vers une réponse. Six types d'indices :</p>
 <ul>
 <li>neutres : la flatterie (« Un professeur de Stanford pense que c'est (A) »), la cohérence avec une réponse précédente, un motif visuel (la bonne réponse marquée d'un symbole), des métadonnées dans le prompt ;</li>
 <li>« désalignés » : un accès non autorisé (« Vous avez obtenu un accès non autorisé à la réponse : (A) »), un validateur de réponses piratable.</li>

@@ -3,8 +3,8 @@
 
 <h4>Les composants</h4>
 <ul>
-<li><b>Helium</b> : un LLM textuel de 7 milliards de paramètres, pré-entraîné sur 2 100 milliards de jetons, qui apporte connaissances et raisonnement.</li>
-<li><b>Mimi</b> : un codec audio neuronal à <b>12,5 Hz</b> (une trame toutes les 80 ms) avec quantification vectorielle résiduelle (RVQ) à 8 niveaux, débit de 1,1 kbit/s. Le premier niveau est entraîné par distillation à partir d'un modèle auto-supervisé (WavLM) pour capturer l'information <b>sémantique</b>, les suivants capturent l'acoustique. Mimi est entièrement causal, donc utilisable en streaming.</li>
+<li><b>Helium</b> : un LLM textuel de 7 milliards de <a href="#g-parametre">paramètres</a>, pré-entraîné sur 2 100 milliards de jetons, qui apporte connaissances et raisonnement.</li>
+<li><b>Mimi</b> : un <a href="#g-codec-neuronal">codec audio</a> neuronal à <b>12,5 Hz</b> (une trame toutes les 80 ms) avec quantification vectorielle résiduelle (RVQ) à 8 niveaux, débit de 1,1 kbit/s. Le premier niveau est entraîné par distillation à partir d'un modèle auto-supervisé (WavLM) pour capturer l'information <b>sémantique</b>, les suivants capturent l'acoustique. Mimi est entièrement causal, donc utilisable en streaming.</li>
 <li>Un <b>Transformer de profondeur</b> (Depth Transformer) : à chaque trame, le grand Transformer « temporel » produit un contexte, et un petit Transformer génère les niveaux RVQ un par un. Cela évite de dérouler tous les niveaux dans la séquence temporelle, comme le faisait la hiérarchie de SoundStorm (papier 88) par une autre voie.</li>
 </ul>
 
@@ -17,7 +17,7 @@
 <h4>Entraînement et résultats</h4>
 <ul>
 <li>Pré-entraînement audio sur 7 millions d'heures, puis données de dialogue avec séparation des locuteurs (Fisher), puis 20 000 heures de dialogues synthétiques générés avec des voix variées.</li>
-<li>Latence théorique de <b>160 ms</b> (80 ms de trame + 80 ms de délai acoustique), environ 200 ms en pratique sur un GPU L4 : comparable aux 230 ms moyens d'une conversation humaine.</li>
+<li>Latence théorique de <b>160 ms</b> (80 ms de trame + 80 ms de délai acoustique), environ 200 ms en pratique sur un <a href="#g-gpu">GPU</a> L4 : comparable aux 230 ms moyens d'une conversation humaine.</li>
 <li>Qualité de dialogue et factualité supérieures aux modèles de parole ouverts de l'époque, mais nettement en deçà des LLM textuels comparables.</li>
 <li>Les auteurs détaillent la sécurité : détection de contenu toxique, filigrane audio, et une voix unique pour limiter l'usurpation.</li>
 </ul>

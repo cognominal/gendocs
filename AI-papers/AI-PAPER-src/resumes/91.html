@@ -2,7 +2,7 @@
 <p>La performance d'un LLM dépend énormément de ses données de pré-entraînement. Pourtant, les grands laboratoires publient peu de détails sur leurs jeux de données et leurs choix de filtrage. Les jeux ouverts (C4, The Pile, RefinedWeb, Dolma) étaient plus petits ou moins bons. Guilherme Penedo et l'équipe de Hugging Face (2024) publient <b>FineWeb</b>, un jeu de données de 15 000 milliards de jetons, et surtout documentent par des expériences <b>chaque choix</b> de sa construction.</p>
 
 <h4>La méthode d'ablation</h4>
-<p>Pour chaque décision, les auteurs entraînent des modèles de 1,8 milliard de paramètres sur 28 ou 350 milliards de jetons, puis comparent les résultats sur un ensemble de benchmarks choisis pour donner un signal fiable dès les petites échelles (CommonsenseQA, HellaSwag, OpenBookQA, PIQA, SIQA, WinoGrande, ARC, MMLU). Plus de 70 modèles d'ablation ont été entraînés.</p>
+<p>Pour chaque décision, les auteurs entraînent des modèles de 1,8 milliard de <a href="#g-parametre">paramètres</a> sur 28 ou 350 milliards de jetons, puis comparent les résultats sur un ensemble de <a href="#g-benchmark">benchmarks</a> choisis pour donner un signal fiable dès les petites échelles (CommonsenseQA, HellaSwag, OpenBookQA, PIQA, SIQA, WinoGrande, ARC, <a href="#g-mmlu">MMLU</a>). Plus de 70 modèles d'<a href="#g-ablation">ablation</a> ont été entraînés.</p>
 
 <h4>Le pipeline</h4>
 <ol>

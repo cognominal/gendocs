@@ -28,7 +28,7 @@
 <h4>8.4 Ce que l'utilisateur doit en retenir</h4>
 <ul>
 <li>Le prix réel d'un agent de code dépend plus de la formule (forfait ou jeton) que du tarif affiché du modèle. Un forfait est presque toujours plus avantageux pour un usage quotidien intensif, mais il lie à un harnais chez Anthropic.</li>
-<li>Avec l'API, on paie chaque jeton, y compris ceux que le harnais consomme pour lui-même : prompt système, descriptions d'outils, consignes relues. La « taxe du harnais » (§ 2.5) devient alors une ligne de facture. Un harnais économe comme Pi coûte réellement moins cher.</li>
+<li>Avec l'API, on paie chaque jeton, y compris ceux que le harnais consomme pour lui-même : <a href="#g-prompt-systeme">prompt système</a>, descriptions d'outils, consignes relues. La « taxe du harnais » (§ 2.5) devient alors une ligne de facture. Un harnais économe comme Pi coûte réellement moins cher.</li>
 <li>Les règles changent vite : les épisodes ci-dessus tiennent en neuf mois. Avant de bâtir un flux de travail sur un abonnement, il faut vérifier les conditions du moment.</li>
 </ul>
 
@@ -114,7 +114,7 @@
 <h4>10.1 Ce qu'il faut retenir</h4>
 <ol>
 <li>Un <b>harnais</b> est tout ce qui entoure le modèle quand il agit : la boucle, les outils, le contexte, les permissions et le bac à sable. Le modèle ne fait que demander des actions, et le harnais les exécute.</li>
-<li>Le harnais <b>compte presque autant que le modèle</b> : SWE-agent gagne 64 % relatifs par l'interface seule, et un même modèle varie de 17 % ou plus d'un harnais à l'autre sur Terminal-Bench. Les bancs d'essai mesurent des couples.</li>
+<li>Le harnais <b>compte presque autant que le modèle</b> : SWE-agent gagne 64 % relatifs par l'interface seule, et un même modèle varie de 17 % ou plus d'un harnais à l'autre sur Terminal-Bench. Les <a href="#g-benchmark">bancs d'essai</a> mesurent des couples.</li>
 <li>Deux philosophies coexistent : le <b>harnais minimal</b> (CodeAct, mini-SWE-agent, Pi), qui fait confiance au modèle et économise le contexte, et le <b>harnais complet</b> (Claude Code, Oh My Pi), qui lui donne des outils d'IDE, des sous-agents et des garde-fous.</li>
 <li><b>Terminal, éditeur et cloud</b> sont trois surfaces d'un même moteur : le terminal compose et se multiplie, l'éditeur montre les diffs, le cloud travaille seul et en parallèle.</li>
 <li><b>MCP</b> est toujours d'actualité. Il est gouverné par la Linux Foundation depuis décembre 2025 et sert à l'<i>accès</i> aux systèmes. Les <b>skills</b> fournissent le <i>savoir-faire</i>, à faible coût de contexte, et AGENTS.md les consignes du projet.</li>
@@ -143,7 +143,7 @@
 <ul class="refs">
 <li>S. Yao et al., « ReAct: Synergizing Reasoning and Acting in Language Models », ICLR 2023.</li>
 <li>J. Yang, C. E. Jimenez et al., « SWE-agent », NeurIPS 2024 ; mini-SWE-agent, github.com/SWE-agent/mini-swe-agent, 2025.</li>
-<li>C. E. Jimenez et al., « SWE-bench: Can Language Models Resolve Real-World GitHub Issues? », ICLR 2024.</li>
+<li>C. E. Jimenez et al., « <a href="#g-swe-bench">SWE-bench</a>: Can Language Models Resolve Real-World GitHub Issues? », ICLR 2024.</li>
 <li>Anthropic, « Introducing the Model Context Protocol », 25 novembre 2024 ; spécification sur modelcontextprotocol.io.</li>
 <li>Anthropic, « Code execution with MCP: building more efficient agents », novembre 2025 ; Cloudflare, « Code Mode », septembre 2025.</li>
 <li>Anthropic, « Equipping agents for the real world with Agent Skills », octobre 2025 ; agentskills.io, décembre 2025.</li>

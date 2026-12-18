@@ -1,5 +1,5 @@
 <h4>Le problème</h4>
-<p>Les modèles de génération audio modernes, comme AudioLM, représentent le son par des <b>jetons discrets</b> issus d'un codec neuronal (SoundStream). Ces codecs utilisent une <b>quantification vectorielle résiduelle</b> (RVQ) : chaque trame audio est codée par plusieurs niveaux de jetons, le premier capturant l'essentiel et les suivants des détails de plus en plus fins. Générer ces jetons un par un, de façon autorégressive, est très lent : quelques secondes d'audio représentent des milliers de jetons, et le coût de l'attention croît avec le carré de la longueur. Zalán Borsos et ses collègues de Google proposent <b>SoundStorm</b>, qui génère ces jetons en <b>parallèle</b>.</p>
+<p>Les modèles de génération audio modernes, comme AudioLM, représentent le son par des <b>jetons discrets</b> issus d'un <a href="#g-codec-neuronal">codec neuronal</a> (SoundStream). Ces codecs utilisent une <b>quantification vectorielle résiduelle</b> (RVQ) : chaque trame audio est codée par plusieurs niveaux de jetons, le premier capturant l'essentiel et les suivants des détails de plus en plus fins. Générer ces jetons un par un, de façon <a href="#g-autoregressif">autorégressive</a>, est très lent : quelques secondes d'audio représentent des milliers de jetons, et le coût de l'attention croît avec le carré de la longueur. Zalán Borsos et ses collègues de Google proposent <b>SoundStorm</b>, qui génère ces jetons en <b>parallèle</b>.</p>
 
 <h4>La méthode</h4>
 <p>SoundStorm remplace l'étape acoustique d'AudioLM : à partir des jetons sémantiques (qui décrivent le contenu, issus d'un modèle comme w2v-BERT), il produit les jetons acoustiques du codec.</p>
@@ -11,7 +11,7 @@
 
 <h4>Résultats</h4>
 <ul>
-<li><b>Vitesse</b> : 30 secondes d'audio générées en <b>0,5 seconde</b> sur un TPU-v4, soit deux ordres de grandeur plus vite que l'étape acoustique d'AudioLM.</li>
+<li><b>Vitesse</b> : 30 secondes d'audio générées en <b>0,5 seconde</b> sur un <a href="#g-gpu">TPU</a>-v4, soit deux ordres de grandeur plus vite que l'étape acoustique d'AudioLM.</li>
 <li><b>Qualité</b> : égale à celle d'AudioLM pour la voix et la qualité acoustique, avec une meilleure <b>cohérence</b> du locuteur et des conditions acoustiques sur les longues durées.</li>
 <li>Le coût de génération croît de façon quasi linéaire avec la durée.</li>
 </ul>

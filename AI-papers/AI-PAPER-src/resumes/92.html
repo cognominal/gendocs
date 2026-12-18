@@ -8,7 +8,7 @@
 <p>58 techniques de prompting textuel sont classées en six familles :</p>
 <ul>
 <li><b>apprentissage en contexte</b> (few-shot) : choix, nombre, ordre et format des exemples ; sélection par similarité (KNN) ; exemples générés par le modèle ;</li>
-<li><b>zero-shot</b> : jeux de rôle, émotion (« c'est important pour ma carrière »), reformulation de la question, « System 2 Attention » ;</li>
+<li><b><a href="#g-zero-shot">zero-shot</a></b> : jeux de rôle, émotion (« c'est important pour ma carrière »), reformulation de la question, « System 2 Attention » ;</li>
 <li><b>génération de pensée</b> : chaîne de pensée (papier 53), zero-shot CoT, plan-and-solve, CoT avec exemples choisis automatiquement ;</li>
 <li><b>décomposition</b> : least-to-most, plan puis exécution, programme de pensée, arbre de pensées (papier 59) ;</li>
 <li><b>ensembles</b> : auto-cohérence (papier 54), vote sur plusieurs prompts, mélange de raisonnements ;</li>
@@ -19,13 +19,13 @@
 <h4>Au-delà des techniques</h4>
 <ul>
 <li><b>Agents</b> : usage d'outils (papier 57), génération de code, raisonnement-action (papier 56), RAG.</li>
-<li><b>Évaluation</b> : utiliser un LLM comme juge, avec ses propres techniques de prompting.</li>
+<li><b>Évaluation</b> : utiliser un <a href="#g-llm-juge">LLM comme juge</a>, avec ses propres techniques de prompting.</li>
 <li><b>Sécurité</b> : injection de prompts, jailbreaks, défenses.</li>
 <li><b>Alignement</b> : biais, sensibilité aux formulations, calibration, ambiguïté.</li>
 </ul>
 
 <h4>Études de cas</h4>
-<p>Une étude de référence (benchmark) compare plusieurs techniques sur MMLU avec GPT-3.5 : la chaîne de pensée zero-shot et l'auto-cohérence donnent des gains modestes et variables. Une deuxième étude de cas porte sur la détection de signaux de risque suicidaire (« entrapment ») dans des textes : un ingénieur de prompts a passé 20 heures à améliorer le prompt manuellement, avec des progrès irréguliers. Un outil d'optimisation automatique (DSPy) a obtenu de meilleurs résultats en quelques minutes. La conclusion : l'ingénierie manuelle reste fragile, et de petites modifications (dupliquer un e-mail dans le prompt) peuvent avoir des effets importants et imprévisibles.</p>
+<p>Une étude de référence (<a href="#g-benchmark">benchmark</a>) compare plusieurs techniques sur <a href="#g-mmlu">MMLU</a> avec GPT-3.5 : la chaîne de pensée zero-shot et l'auto-cohérence donnent des gains modestes et variables. Une deuxième étude de cas porte sur la détection de signaux de risque suicidaire (« entrapment ») dans des textes : un ingénieur de prompts a passé 20 heures à améliorer le prompt manuellement, avec des progrès irréguliers. Un outil d'optimisation automatique (DSPy) a obtenu de meilleurs résultats en quelques minutes. La conclusion : l'ingénierie manuelle reste fragile, et de petites modifications (dupliquer un e-mail dans le prompt) peuvent avoir des effets importants et imprévisibles.</p>
 
 <h4>Intérêt</h4>
 <p>C'est un panorama complet du prompting à l'époque où il était le principal moyen d'améliorer les LLM. Depuis, les modèles de raisonnement (papiers 69 et 33) ont internalisé beaucoup de ces techniques : la chaîne de pensée, la décomposition et l'auto-vérification sont apprises par renforcement plutôt que demandées dans le prompt. Le contexte fourni au modèle reste toutefois essentiel, et on parle désormais plutôt d'« ingénierie du contexte ».</p>

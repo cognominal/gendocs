@@ -2,7 +2,7 @@
 <p>Les modèles vision-langage (VLM) découpent une image en « jetons visuels » et les donnent au LLM dans un <b>ordre rigide de balayage</b>, de haut en bas et de gauche à droite, avec un encodage de position fixe. Ce n'est pas ainsi que voit un humain. Devant une page complexe (colonnes, encadrés, tableaux, légendes), notre regard suit la <b>logique sémantique</b> du document, pas sa géométrie. DeepSeek-OCR 2 (H. Wei, Y. Sun, Y. Li, janvier 2026) cherche à donner à l'encodeur visuel cette capacité de <b>réordonner causalement</b> l'information avant que le LLM ne l'interprète.</p>
 
 <h4>DeepEncoder V2</h4>
-<p>Le premier DeepSeek-OCR (papier 38) utilisait un « DeepEncoder » qui enchaînait trois étapes : un SAM à attention fenêtrée, un compresseur ×16, puis un CLIP à attention globale. La version 2 <b>remplace CLIP par un petit LLM</b> (Qwen2 à 500 millions de paramètres) dont le masque d'attention est conçu sur mesure :</p>
+<p>Le premier DeepSeek-OCR (papier 38) utilisait un « DeepEncoder » qui enchaînait trois étapes : un SAM à attention fenêtrée, un compresseur ×16, puis un CLIP à attention globale. La version 2 <b>remplace CLIP par un petit LLM</b> (Qwen2 à 500 millions de <a href="#g-parametre">paramètres</a>) dont le masque d'attention est conçu sur mesure :</p>
 <ul>
 <li>les jetons visuels compressés s'attendent mutuellement dans les deux sens (<b>attention bidirectionnelle</b>), comme dans un ViT ;</li>
 <li>on ajoute autant de <b>requêtes apprenables</b> que de jetons visuels. Elles utilisent une <b>attention causale</b> : chaque requête voit tous les jetons visuels et les requêtes précédentes ;</li>
@@ -25,6 +25,6 @@
 <p>Deux pistes sont avancées :</p>
 <ul>
 <li>allonger le flux causal au-delà du nombre de jetons visuels, pour permettre des relectures et des réordonnancements en plusieurs étapes ;</li>
-<li>faire de cet encodeur de type LLM un <b>encodeur omni-modal</b>, où une même architecture traite texte, parole et image avec des requêtes apprises propres à chaque modalité. C'est un pas vers la multimodalité native que l'on retrouve dans DeepSeek-V4.1-Flash (papier 45).</li>
+<li>faire de cet encodeur de type LLM un <b>encodeur omni-modal</b>, où une même architecture traite texte, parole et image avec des requêtes apprises propres à chaque modalité. C'est un pas vers la <a href="#g-multimodal">multimodalité</a> native que l'on retrouve dans DeepSeek-V4.1-Flash (papier 45).</li>
 </ul>
 <p>Pour DeepSeek, l'OCR n'est pas une fin en soi. C'est un outil d'infrastructure, qui produit des données de pré-entraînement à partir de PDF, et un laboratoire pour repenser l'encodage visuel.</p>

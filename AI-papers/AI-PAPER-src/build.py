@@ -50,6 +50,8 @@ T = {
                   'section du dossier qui les présente.',
   'see_dossier': 'Voir le dossier', 'index': 'Index des noms propres',
   'index_n': 'Index des noms propres ({n} noms)', 'pp': 'p.',
+  'figs': 'Table des figures', 'figs_n': 'Table des figures ({n})',
+  'figs_intro': 'Les schémas des dossiers, dossier par dossier, avec la page où chacun se trouve.',
   'index_intro': 'Personnes et organisations citées. Les numéros renvoient aux pages du PDF où le nom apparaît ; '
                  'le lien Wikipédia mène à l\'article français, ou à défaut anglais. Dans le texte, chaque nom '
                  'est un lien discret (souligné en pointillé) vers son entrée ici.',
@@ -83,6 +85,8 @@ T = {
   'chrono_intro': 'Статьи подборки по году первой публикации, а также работы и произведения вне подборки '
                   '(курсивом), о которых говорится в досье; они ведут к разделу досье, где о них идёт речь.',
   'see_dossier': 'См. досье', 'index': 'Указатель имён', 'index_n': 'Указатель имён ({n})', 'pp': 'с.',
+  'figs': 'Список рисунков', 'figs_n': 'Список рисунков ({n})',
+  'figs_intro': 'Схемы досье, по досье, со страницей, на которой находится каждая.',
   'index_intro': '',
   'pdf': 'AI-PAPER.ru.pdf', 'html': 'AI-PAPER.ru.html',
  },
@@ -171,7 +175,7 @@ def link_papers(src, known):
 def entry_html(e):
     n = e['n']
     detail_path = os.path.join(SRC, 'resumes', f'{n:02d}.html')
-    detail = link_papers(open(detail_path).read(), {x['n'] for x in M['entries']}) \
+    detail = link_refs(link_papers(open(detail_path).read(), {x['n'] for x in M['entries']}), None, CHAP_ANCHORS) \
         if os.path.exists(detail_path) else f'<p class="todo">{T["todo"]}</p>'
     bullets = ''.join(f'<li>{esc(b)}</li>' for b in e.get('bullets', []))
     return f'''
@@ -241,6 +245,144 @@ def number_headings(d, c):
             return m.group(0)
         return f'<h4 id="{d}-{m.group(3)}"{attrs}>{m.group(2)}{m.group(3)}{m.group(4)}'
     return HEAD_NUM.sub(sub, c)
+
+
+FIG_CAP = re.compile(r'<figure([^>]*)>(?=(?:(?!</figure>).)*?<figcaption>\s*(?:Figure|Рисунок|Рис\.)\s+(\d+)((?:\s+bis)?)\.)', re.S)
+
+
+def number_figures(d, c):
+    """Give each <figure> whose caption starts "Figure N." an id "d-fig-N" ("d-fig-4bis")."""
+    def sub(m):
+        if ' id=' in m.group(1):
+            return m.group(0)
+        return f'<figure id="{d}-fig-{m.group(2)}{m.group(3).strip()}"{m.group(1)}>'
+    return FIG_CAP.sub(sub, c)
+
+
+ROMAN = {'I': 1, 'II': 2, 'III': 3, 'IV': 4, 'V': 5, 'VI': 6, 'VII': 7, 'VIII': 8, 'IX': 9, 'X': 10,
+         'XI': 11, 'XII': 12}
+NUM = r'(?:\d+(?:\.\d+)*|(?:XII|XI|X|IX|VIII|VII|VI|V|IV|III|II|I)\b)'
+SEP = r'(?:, | et | à | – | и )'
+REF = re.compile(
+    rf'(?:(?P<dpre>[Dd]ossier|[Дд]осье) (?P<dn1>[\wÀ-ÿ]+),? )?'
+    rf'(?P<word>[Ss]ections?|§|[Ff]igures?|[Pp]arties?|[Рр]аздел[а-я]*|[Рр]исун[а-я]*|[Чч]аст[ьи])\s?'
+    rf'(?P<nums>{NUM}(?:\s?bis)?(?:{SEP}{NUM})*)'
+    rf'(?P<dpost> du dossier (?P<dn2>[\wÀ-ÿ]+))?')
+DOSSIER_NAME = re.compile(r'\b(?P<w>[Dd]ossiers? |[Дд]осье )(?P<n>[\wÀ-ÿ]+)\b')
+REF_SKIP = {'a', 'h1', 'h2', 'h3', 'h4', 'svg', 'style', 'title', 'code', 'pre', 'script', 'figcaption'}
+REF_MISSES = []
+CHAP_ANCHORS = set()
+PARTS = {}  # dossier -> ids of its <h3 class="part"> headings, in order
+
+
+def ref_target(d, word, num):
+    w = word.lower()
+    if w.startswith(('fig', 'рис')):
+        return f'{d}-fig-{num.replace(" ", "")}'
+    n = ROMAN.get(num) or (int(num) if num.isdigit() else None)
+    if n and 0 < n <= len(PARTS.get(d, [])):
+        return PARTS[d][n - 1]
+    if num in ROMAN:
+        return f'{d}-{ROMAN[num]}'
+    return f'{d}-{num}'
+
+
+def link_refs(src, d, anchors):
+    """Link every textual cross-reference: "section 2.2", "§ 3", "sections 4.2 et 4.3", "partie IV",
+    "figure 3", "dossier Transformer, section 7.2", "section 4.1 du dossier tuios", "dossier tuios".
+    d is the dossier the text belongs to (None for a paper's summary, whose bare "section 3" is the
+    paper's own and is left alone). Unresolved targets are collected in REF_MISSES."""
+    names = {x.lower(): x for x in DOSSIERS}
+
+    def dossier_of(n):
+        return names.get((n or '').lower())
+
+    def sub(m):
+        other = dossier_of(m.group('dn1') or m.group('dn2'))
+        if (m.group('dn1') or m.group('dn2')) and not other:
+            return m.group(0)
+        tgt_d = other or d
+        if tgt_d is None:
+            return m.group(0)
+        out = []
+        if m.group('dpre'):
+            dp = f'{m.group("dpre")} {m.group("dn1")}'
+            out.append(f'<a href="#{other}">{dp}</a>' if other in anchors else dp)
+            out.append(m.group(0)[len(dp):m.start('word') - m.start()])
+        word = m.group('word')
+        parts = re.split(rf'({SEP})', m.group('nums'))
+        for i, x in enumerate(parts):
+            if i % 2:
+                out.append(x)
+                continue
+            text = m.string[m.start('word'):m.start('nums')] + x if i == 0 else x
+            t = ref_target(tgt_d, word, x.strip())
+            if t and t in anchors:
+                out.append(f'<a href="#{t}">{text}</a>')
+            else:
+                if t:
+                    REF_MISSES.append(f'{d or "fiche"}: {word} {x} -> #{t}')
+                out.append(text)
+        if m.group('dpost'):
+            out.append(f' du dossier <a href="#{other}">{m.group("dn2")}</a>' if other in anchors
+                       else m.group('dpost'))
+        return ''.join(out)
+
+    def sub_name(m):
+        t = dossier_of(m.group('n'))
+        return f'{m.group("w")}<a href="#{t}">{m.group("n")}</a>' if t and t in anchors else m.group(0)
+
+    out, skip, depth = [], None, 0
+    for tok in re.split(r'(<[^>]+>)', src):
+        if tok.startswith('<'):
+            mt = re.match(r'<(/?)([a-zA-Z0-9]+)', tok)
+            if mt:
+                close, name = mt.group(1) == '/', mt.group(2).lower()
+                if skip:
+                    if name == skip and not tok.endswith('/>'):
+                        depth += -1 if close else 1
+                        if depth == 0:
+                            skip = None
+                elif not close and not tok.endswith('/>') and (
+                        name in REF_SKIP or 'class="box-t"' in tok or 'class="links"' in tok):
+                    skip, depth = name, 1
+            out.append(tok)
+        elif skip or not tok.strip():
+            out.append(tok)
+        else:
+            tok = REF.sub(sub, tok)
+            # bare dossier names, in the pieces of text the first pass left outside links
+            pieces = re.split(r'(<a\b.*?</a>)', tok)
+            out.append(''.join(p if p.startswith('<a') else DOSSIER_NAME.sub(sub_name, p) for p in pieces))
+    return ''.join(out)
+
+
+FIG_ITEM = re.compile(r'<figure id="([^"]+)"[^>]*>.*?<figcaption>(.*?)</figcaption>', re.S)
+
+
+def figures_list(chapters):
+    """[(dossier, figure id, "Figure N", first sentence of the caption)] in document order."""
+    out = []
+    for d, c in chapters.items():
+        for fid, cap in FIG_ITEM.findall(c):
+            text = html.unescape(re.sub(r'<[^>]+>', '', cap)).strip()
+            m = re.match(r'((?:Figure|Рисунок|Рис\.)\s+\d+(?:\s+bis)?)\.\s*(.*)', text, re.S)
+            num, rest = (m.group(1), m.group(2)) if m else ('', text)
+            first = re.split(r'(?<=[.!?…])\s', rest, maxsplit=1)[0].rstrip('.')
+            out.append((d, fid, num, first))
+    return out
+
+
+def figures_html(figs, pages):
+    """pages: figure id -> PDF page (None on the first pass)."""
+    rows, cur = [], None
+    for d, fid, num, first in figs:
+        if d != cur:
+            cur = d
+            rows.append(f'<div class="gl-letter fig-d"><a href="#{d}">{esc(T["short"][d])}</a></div>')
+        pg = f'<a href="#{fid}">{pages.get(fid, "?")}</a>' if pages is not None else f'<a href="#{fid}">·</a>'
+        rows.append(f'<div class="ix"><a href="#{fid}"><b>{esc(num)}</b></a>. {esc(first)} — {T["pp"]} {pg}</div>')
+    return '\n'.join(rows)
 
 
 def chrono_html(entries, chapters):
@@ -461,7 +603,10 @@ def main():
         else:
             print(f'warning: {path} missing, dossier skipped')
     known = {e['n'] for e in entries}
-    chapters = {d: number_headings(d, link_papers(c, known)) for d, c in chapters.items()}
+    chapters = {d: number_figures(d, number_headings(d, link_papers(c, known))) for d, c in chapters.items()}
+    PARTS.update({d: re.findall(r'<h3 class="part[^"]*" id="([^"]+)"', c) for d, c in chapters.items()})
+    CHAP_ANCHORS.update(set(chapters) | {i for c in chapters.values() for i in re.findall(r'\sid="([^"]+)"', c)})
+    chapters = {d: link_refs(c, d, CHAP_ANCHORS) for d, c in chapters.items()}
     AVAILABLE.update(chapters)
     n_gloss, gids, gloss, G = glossary_html(by_n)
     n_en, english = english_html(G)
@@ -482,7 +627,7 @@ def main():
             + ''.join(f'<li><a href="#{d}">{T[d]}</a>{chapter_parts_toc(c)}</li>' for d, c in chapters.items()) +
             f'<li><a href="#lexique">{T["engloss_n"].format(n=n_en)}</a></li>'
             f'<li><a href="#glossaire">{T["gloss_n"].format(n=n_gloss)}</a></li>'
-            '{{INDEX_TOC}}</ul></li>')
+            '{{INDEX_TOC}}{{FIG_TOC}}</ul></li>')
 
     body = ''
     for s, es in sections:
@@ -514,11 +659,19 @@ def main():
         body += (f'<section class="sec" id="index"><h2 style="color:#7c2d12">{T["index"]}</h2>'
                  f'<p class="secintro">{T["index_intro"]}</p><div class="gloss">{{{{INDEX}}}}</div></section>')
     toc = toc.replace('{{INDEX_TOC}}', '')
+    figs = figures_list(chapters)
+    if figs:
+        toc = toc.replace('{{FIG_TOC}}', f'<li><a href="#figures">{T["figs_n"].format(n=len(figs))}</a></li>')
+        body += (f'<section class="sec" id="figures"><h2 style="color:#7c2d12">{T["figs"]}</h2>'
+                 f'<p class="secintro">{T["figs_intro"]}</p><div class="gloss">{{{{FIGURES}}}}</div></section>')
+    toc = toc.replace('{{FIG_TOC}}', '')
     # every internal link must resolve
-    anchors = ({f'p{n}' for n in by_n} | {f'g-{i}' for i in gids} | set(chapters) | {'glossaire', 'lexique', 'chrono'}
+    anchors = ({f'p{n}' for n in by_n} | {f'g-{i}' for i in gids} | set(chapters) | {'glossaire', 'lexique', 'chrono', 'figures'}
                | {i for c in chapters.values() for i in re.findall(r'\sid="([^"]+)"', c)}
                | {f's-{slug(s)}' for s, _ in sections}
                | ({'index'} | {f'i-{i}' for i in occ} | {o for os_ in occ.values() for o in os_} if occ else set()))
+    for x in sorted(set(REF_MISSES)):
+        print('warning: reference without a target:', x)
     bad = sorted({h for h in re.findall(r'href="#([^"]+)"', body + toc + timeline + chrono) if h not in anchors})
     assert not bad, f'broken internal links: {bad}'
 
@@ -603,6 +756,7 @@ pre.code {{ background: #f5f5f4; border-left: 3px solid #b45309; padding: 6pt 10
 a.np {{ color: inherit; text-decoration: none; border-bottom: 1px dotted #9ca3af; }}
 .ix {{ break-inside: avoid; margin: 0 0 2pt; padding-left: 10pt; text-indent: -10pt; }}
 .ix a {{ text-decoration: none; }}
+.fig-d a {{ color: inherit; text-decoration: none; }}
 .ix a.wk {{ color: #6b7280; font-size: 8pt; }}
 </style></head><body>
 <h1>IA-PAPER</h1>
@@ -623,14 +777,15 @@ a.np {{ color: inherit; text-decoration: none; border-bottom: 1px dotted #9ca3af
         subprocess.run(['chromium', '--headless', '--disable-gpu', '--no-pdf-header-footer',
                         f'--print-to-pdf={out_pdf}', 'file://' + out_html],
                        check=True, stderr=subprocess.DEVNULL)
-    if occ:
-        # pass 1 links every occurrence so chromium emits a named destination for each;
-        # pass 2 replaces them by page numbers (the index is last, earlier pages don't move)
-        render(doc.replace('{{INDEX}}', index_html(I, occ, None)))
+    if occ or figs:
+        # pass 1 links every occurrence and figure so chromium emits a named destination for each;
+        # pass 2 replaces them by page numbers (index and figure list are last, earlier pages don't move)
+        render(doc.replace('{{INDEX}}', index_html(I, occ, None)).replace('{{FIGURES}}', figures_html(figs, None)))
         dests = pdf_dests(out_pdf)
-        missing = [o for os_ in occ.values() for o in os_ if not dests.get(o)]
-        assert not missing, f'occurrences without a page: {missing[:10]}'
-        doc = doc.replace('{{INDEX}}', index_html(I, occ, dests))
+        missing = [o for os_ in occ.values() for o in os_ if not dests.get(o)] + \
+                  [f[1] for f in figs if not dests.get(f[1])]
+        assert not missing, f'occurrences or figures without a page: {missing[:10]}'
+        doc = doc.replace('{{INDEX}}', index_html(I, occ, dests)).replace('{{FIGURES}}', figures_html(figs, dests))
     render(doc)
     print(out_pdf)
 

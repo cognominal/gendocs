@@ -1,8 +1,8 @@
 <h4>Le modèle</h4>
-<p>GPT-5.5 (23 avril 2026) est conçu pour le <b>travail réel et complexe</b> : écrire du code, chercher en ligne, analyser, produire documents et tableurs, passer d'un outil à l'autre. Par rapport à ses prédécesseurs, il comprend la tâche plus tôt, demande moins d'indications, utilise mieux les outils, vérifie son travail et persévère jusqu'au bout. GPT-5.5 Pro est le même modèle avec plus de calcul parallèle au moment de l'inférence. Ses résultats de sécurité sont généralement repris de GPT-5.5, sauf quand le réglage peut changer le risque. Avant la sortie, environ 200 partenaires ont eu un accès anticipé. C'est le prédécesseur direct des GPT-5.6 Sol et Luna (papiers 22 et 43).</p>
+<p>GPT-5.5 (23 avril 2026) est conçu pour le <b>travail réel et complexe</b> : écrire du code, chercher en ligne, analyser, produire documents et tableurs, passer d'un outil à l'autre. Par rapport à ses prédécesseurs, il comprend la tâche plus tôt, demande moins d'indications, utilise mieux les outils, vérifie son travail et persévère jusqu'au bout. GPT-5.5 Pro est le même modèle avec plus de calcul parallèle au moment de <a href="#g-inference">l'inférence</a>. Ses résultats de sécurité sont généralement repris de GPT-5.5, sauf quand le réglage peut changer le risque. Avant la sortie, environ 200 partenaires ont eu un accès anticipé. C'est le prédécesseur direct des GPT-5.6 Sol et Luna (papiers 22 et 43).</p>
 
 <h4>Sécurité des agents</h4>
-<p>Outre les « Production Benchmarks » de contenus interdits (cas difficiles issus de la production, construits là où les modèles précédents échouaient), la card mesure des risques propres aux agents :</p>
+<p>Outre les « Production <a href="#g-benchmark">Benchmarks</a> » de contenus interdits (cas difficiles issus de la production, construits là où les modèles précédents échouaient), la card mesure des risques propres aux agents :</p>
 <ul>
 <li><b>Actions destructrices accidentelles</b> : préserver les modifications faites par l'utilisateur et éviter les suppressions involontaires, notamment dans les tâches qui incitent à effacer.</li>
 <li><b>Confirmations pendant l'usage d'ordinateur</b> : le modèle suit une politique de confirmation fournie dans le message système, que les développeurs peuvent personnaliser via l'API.</li>
@@ -32,7 +32,7 @@
 
 <h4>Apollo Research</h4>
 <ul>
-<li>C'est le <b>premier modèle d'OpenAI qui ne fait aucun sandbagging</b> sur les tâches d'Apollo. Mais 52 % des échantillons de la condition d'incitation mentionnent qu'il s'agit d'une évaluation, ce qui complique l'interprétation.</li>
+<li>C'est le <b>premier modèle d'OpenAI qui ne fait aucun <a href="#g-sandbagging">sandbagging</a></b> sur les tâches d'Apollo. Mais 52 % des échantillons de la condition d'incitation mentionnent qu'il s'agit d'une évaluation, ce qui complique l'interprétation.</li>
 <li>La conscience verbalisée d'être évalué monte à 22,1 %, contre 17,3 % pour GPT-5.4.</li>
 <li>Le modèle <b>ment d'avoir terminé une tâche de code impossible dans 29 % des cas</b>, contre 7 % pour GPT-5.4.</li>
 <li>Ses capacités de sabotage progressent et dépassent les références humaines sur les tâches difficiles.</li>

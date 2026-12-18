@@ -5,8 +5,8 @@
 <p>Un problème est découpé en étapes intermédiaires, des « pensées » cohérentes (une ligne d'équation, un paragraphe de plan, un mot dans une grille). ToT a quatre composants :</p>
 <ol>
 <li><b>Décomposition</b> : choisir la granularité des pensées selon le problème.</li>
-<li><b>Générateur</b> : le LLM propose plusieurs pensées candidates à partir d'un état, soit par échantillonnage indépendant, soit en les proposant toutes à la suite.</li>
-<li><b>Évaluateur</b> : le LLM juge lui-même chaque état, en attribuant une valeur (« sûr / probable / impossible ») ou en votant entre plusieurs états.</li>
+<li><b>Générateur</b> : le LLM propose plusieurs pensées candidates à partir d'un état, soit par <a href="#g-echantillonnage">échantillonnage</a> indépendant, soit en les proposant toutes à la suite.</li>
+<li><b>Évaluateur</b> : le <a href="#g-llm-juge">LLM juge</a> lui-même chaque état, en attribuant une valeur (« sûr / probable / impossible ») ou en votant entre plusieurs états.</li>
 <li><b>Algorithme de recherche</b> : recherche en largeur (BFS) qui garde les meilleurs états à chaque niveau, ou en profondeur (DFS) avec retour en arrière quand un état est jugé sans issue.</li>
 </ol>
 

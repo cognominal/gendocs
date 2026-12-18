@@ -1,5 +1,5 @@
 <h4>Contexte</h4>
-<p>Les modèles à <b>mélange d'experts</b> (Mixture-of-Experts, MoE) remplacent la couche « feed-forward » de chaque bloc Transformer par plusieurs sous-réseaux, les experts, dont seuls quelques-uns sont activés pour chaque token par un routeur. On augmente ainsi le nombre total de paramètres, donc la connaissance stockée, sans augmenter le calcul par token. Mais les architectures classiques, comme GShard ou Switch Transformer, avec 8 ou 16 experts et 1 ou 2 actifs, souffrent de deux problèmes que ce papier de DeepSeek (Damai Dai et al., janvier 2024) identifie clairement.</p>
+<p>Les modèles à <b>mélange d'experts</b> (Mixture-of-Experts, MoE) remplacent la couche « feed-forward » de chaque bloc Transformer par plusieurs sous-réseaux, les experts, dont seuls quelques-uns sont activés pour chaque token par un routeur. On augmente ainsi le nombre total de <a href="#g-parametre">paramètres</a>, donc la connaissance stockée, sans augmenter le calcul par token. Mais les architectures classiques, comme GShard ou Switch Transformer, avec 8 ou 16 experts et 1 ou 2 actifs, souffrent de deux problèmes que ce papier de DeepSeek (Damai Dai et al., janvier 2024) identifie clairement.</p>
 
 <h4>Deux problèmes de spécialisation</h4>
 <ul>
@@ -21,7 +21,7 @@
 <li><b>À 16 milliards</b> (2,8 milliards actifs), entraîné sur 2 000 milliards de tokens, il égale LLaMA2 7B et DeepSeek LLM 7B avec environ <b>40 % de leur calcul</b>.</li>
 <li><b>À 145 milliards</b> (expériences préliminaires), il égale DeepSeek LLM 67B avec seulement 28,5 % (voire 18,2 %) du calcul.</li>
 </ul>
-<p>Des analyses confirment que les experts sont plus spécialisés : désactiver les experts routés les plus utilisés dégrade bien plus DeepSeekMoE que GShard, signe d'une redondance plus faible. Le modèle 16B a été publié et pouvait tourner sur un seul GPU de 40 Go.</p>
+<p>Des analyses confirment que les experts sont plus spécialisés : désactiver les experts routés les plus utilisés dégrade bien plus DeepSeekMoE que GShard, signe d'une redondance plus faible. Le modèle 16B a été publié et pouvait tourner sur un seul <a href="#g-gpu">GPU</a> de 40 Go.</p>
 
 <h4>Héritage</h4>
 <p>DeepSeekMoE est la fondation architecturale de tous les grands modèles DeepSeek suivants : V2 (160 experts), V3 (256 experts routés plus 1 partagé, 8 actifs, papier 32) et V4 (papier 31). La combinaison « experts fins plus experts partagés » a été adoptée par Qwen-MoE, Kimi K2 et beaucoup d'autres, et la tendance vers de très nombreux petits experts est devenue la norme des MoE de pointe, y compris gpt-oss (papier 30).</p>

@@ -5,10 +5,10 @@
 <p>Environ 40 annotateurs, recrutés et sélectionnés pour leur sensibilité aux préférences de différents groupes, produisent les données à partir de requêtes soumises à l'API d'OpenAI.</p>
 <ol>
 <li><b>Affinage supervisé (SFT)</b> : les annotateurs écrivent des réponses modèles pour environ 13 000 requêtes, et l'on affine GPT-3 sur ces démonstrations.</li>
-<li><b>Modèle de récompense (RM)</b> : pour environ 33 000 requêtes, le modèle génère plusieurs réponses (de 4 à 9) que les annotateurs classent de la meilleure à la pire. Un modèle de 6 milliards de paramètres apprend à prédire ces préférences.</li>
+<li><b>Modèle de récompense (RM)</b> : pour environ 33 000 requêtes, le modèle génère plusieurs réponses (de 4 à 9) que les annotateurs classent de la meilleure à la pire. Un modèle de 6 milliards de <a href="#g-parametre">paramètres</a> apprend à prédire ces préférences.</li>
 <li><b>Optimisation par renforcement (PPO)</b> : le modèle SFT est optimisé pour maximiser la récompense prédite, sur environ 31 000 requêtes, avec une pénalité de divergence KL qui l'empêche de trop s'éloigner du modèle SFT et d'exploiter les failles du modèle de récompense.</li>
 </ol>
-<p>Une variante, <b>PPO-ptx</b>, mélange aux gradients de RL des gradients de pré-entraînement. Elle réduit la « taxe d'alignement » : les baisses de performance sur des benchmarks publics comme SQuAD que le RLHF provoquait.</p>
+<p>Une variante, <b>PPO-ptx</b>, mélange aux gradients de RL des gradients de pré-entraînement. Elle réduit la « taxe d'alignement » : les baisses de performance sur des <a href="#g-benchmark">benchmarks</a> publics comme SQuAD que le RLHF provoquait.</p>
 
 <h4>Résultats</h4>
 <ul>

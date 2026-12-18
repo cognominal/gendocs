@@ -51,7 +51,7 @@
  <text class="s" x="70" y="185" text-anchor="middle">mettre à jour N et Q</text>
 </g>
 </svg>
-<figcaption>Une itération de MCTS. Le chemin surligné est celui que suit la simulation courante.</figcaption>
+<figcaption>Figure 1. Une itération de MCTS. Le chemin surligné est celui que suit la simulation courante.</figcaption>
 </figure>
 
 <ul>
@@ -106,7 +106,7 @@
 <h4>6. AlphaGo Zero, AlphaZero, MuZero : la recherche comme opérateur d'amélioration</h4>
 <p><b>AlphaGo Zero</b> (2017) supprime les parties humaines et les rollouts. Un seul réseau résiduel à deux têtes, (<b>p</b>, v) = f<sub>θ</sub>(s), fournit les a priori et la valeur. L'idée clé est de faire de MCTS un <b>opérateur d'amélioration de politique</b> : la distribution des visites à la racine, π ∝ N(s,a)<sup>1/τ</sup>, est meilleure que la politique brute <b>p</b> du réseau. On entraîne donc le réseau à imiter π (perte d'entropie croisée) et à prédire le résultat final z de la partie (perte quadratique). Le réseau amélioré rend la recherche suivante plus forte, qui produit de meilleures cibles : une boucle d'<a href="#g-iteration-experte">itération experte</a>. En trois jours d'auto-jeu, AlphaGo Zero bat la version qui avait vaincu Lee Sedol, 100 parties à 0.</p>
 <p><b>AlphaZero</b> (2018) applique la même recette, sans modification spécifique au jeu, aux échecs et au shogi et bat Stockfish et Elmo. Il examine environ 60 000 positions par seconde aux échecs, contre 60 millions pour Stockfish : la sélectivité de PUCT compense un facteur 1 000 de vitesse. Un bruit de Dirichlet ajouté aux a priori de la racine garantit l'exploration pendant l'auto-jeu.</p>
-<p><b>MuZero</b> (2020) va plus loin : il ne connaît même plus les règles. Il apprend un <a href="#g-modele-du-monde">modèle du monde</a> latent (fonction de représentation, fonction de dynamique, fonction de prédiction) et fait tourner MCTS dans cet espace appris. Il atteint le niveau d'AlphaZero aux jeux de plateau et l'état de l'art sur les jeux Atari. Gumbel MuZero (2022) remplace ensuite la sélection à la racine par un échantillonnage sans remise qui garantit une amélioration de politique même avec très peu de simulations, par exemple 2 au lieu de 800.</p>
+<p><b>MuZero</b> (2020) va plus loin : il ne connaît même plus les règles. Il apprend un <a href="#g-modele-du-monde">modèle du monde</a> latent (fonction de représentation, fonction de dynamique, fonction de prédiction) et fait tourner MCTS dans cet espace appris. Il atteint le niveau d'AlphaZero aux jeux de plateau et l'état de l'art sur les jeux Atari. Gumbel MuZero (2022) remplace ensuite la sélection à la racine par un <a href="#g-echantillonnage">échantillonnage</a> sans remise qui garantit une amélioration de politique même avec très peu de simulations, par exemple 2 au lieu de 800.</p>
 <p>Cette lignée a dépassé les jeux : AlphaTensor (2022) découvre des algorithmes de multiplication matricielle, AlphaDev (2023) des routines de tri plus rapides, et <b>AlphaProof</b> (<a href="#p70">fiche 70</a>) cherche des preuves en Lean avec un algorithme dérivé d'AlphaZero, où chaque « coup » est une tactique de preuve et la partie est gagnée quand le vérificateur accepte la preuve.</p>
 
 <h4>7. MCTS et grands modèles de langage</h4>
@@ -118,7 +118,7 @@
 </ul>
 
 <h4>8. Pourquoi MCTS n'a pas (encore) gagné pour les LLM</h4>
-<p>Les modèles de raisonnement de 2024-2025, comme o1 (<a href="#p69">fiche 69</a>), DeepSeek-R1 (<a href="#p33">fiche 33</a>) et Kimi k1.5 (<a href="#p71">fiche 71</a>), n'utilisent pas d'arbre explicite au moment de l'inférence. Ils déroulent une seule longue chaîne de pensée apprise par renforcement, où l'exploration, le retour en arrière et la vérification sont <i>internalisés</i> dans le texte. Le rapport DeepSeek-R1 décrit explicitement une tentative MCTS infructueuse, pour trois raisons :</p>
+<p>Les modèles de raisonnement de 2024-2025, comme o1 (<a href="#p69">fiche 69</a>), DeepSeek-R1 (<a href="#p33">fiche 33</a>) et Kimi k1.5 (<a href="#p71">fiche 71</a>), n'utilisent pas d'arbre explicite au moment de <a href="#g-inference">l'inférence</a>. Ils déroulent une seule longue chaîne de pensée apprise par renforcement, où l'exploration, le retour en arrière et la vérification sont <i>internalisés</i> dans le texte. Le rapport DeepSeek-R1 décrit explicitement une tentative MCTS infructueuse, pour trois raisons :</p>
 <ul>
 <li><b>Espace d'actions démesuré.</b> Au Go, environ 250 coups légaux ; pour un LLM, le vocabulaire compte plus de 100 000 jetons, et une « étape » de raisonnement a une granularité arbitraire. Limiter le nombre d'enfants par nœud conduit vite à des optima locaux.</li>
 <li><b>Pas de bon réseau de valeur.</b> AlphaZero apprend sa valeur sur des millions de parties au résultat net. Évaluer la promesse d'un raisonnement partiel est beaucoup plus difficile, et un modèle de valeur imparfait se fait exploiter (<a href="#g-reward-hacking">reward hacking</a>).</li>

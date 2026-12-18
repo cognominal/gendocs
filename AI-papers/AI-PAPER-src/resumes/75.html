@@ -3,7 +3,7 @@
 
 <h4>La méthode : pass@k à grande échelle</h4>
 <p>La métrique habituelle, pass@1, mesure la probabilité de réussir du premier coup. Les auteurs utilisent <b>pass@k</b> pour de grandes valeurs de k, jusqu'à 256 ou 1 024 : la probabilité qu'au moins un des k échantillons soit correct. Pass@k avec k grand mesure la <b>frontière des capacités</b> d'un modèle : l'ensemble des problèmes qu'il peut résoudre s'il essaie assez.</p>
-<p>Ils comparent des modèles de base (Qwen2.5, Llama) et leurs versions entraînées par RLVR, sur les mathématiques (GSM8K, MATH500, AIME24…), le code (LiveCodeBench, HumanEval+) et le raisonnement visuel.</p>
+<p>Ils comparent des modèles de base (Qwen2.5, Llama) et leurs versions entraînées par RLVR, sur les mathématiques (<a href="#g-gsm8k">GSM8K</a>, MATH500, AIME24…), le code (LiveCodeBench, HumanEval+) et le raisonnement visuel.</p>
 
 <h4>Résultats</h4>
 <ul>
@@ -15,7 +15,7 @@
 </ul>
 
 <h4>Interprétation</h4>
-<p>Le RLVR <b>concentre la probabilité</b> sur les chemins de raisonnement qui réussissent : il améliore l'efficacité d'échantillonnage, au prix d'une exploration réduite. Les capacités viennent du pré-entraînement. À l'inverse, la <b>distillation</b> depuis un modèle plus fort (par exemple les modèles distillés de R1) élargit réellement la frontière : elle apporte de nouveaux schémas de raisonnement.</p>
+<p>Le RLVR <b>concentre la probabilité</b> sur les chemins de raisonnement qui réussissent : il améliore l'efficacité d'<a href="#g-echantillonnage">échantillonnage</a>, au prix d'une exploration réduite. Les capacités viennent du pré-entraînement. À l'inverse, la <b>distillation</b> depuis un modèle plus fort (par exemple les modèles distillés de R1) élargit réellement la frontière : elle apporte de nouveaux schémas de raisonnement.</p>
 
 <h4>Débat et limites</h4>
 <p>Le papier a suscité de nombreuses réponses. Certains travaux ont montré qu'un RL plus long, avec plus de diversité et des techniques d'exploration, peut repousser la frontière (par exemple ProRL de NVIDIA). D'autres ont noté que pass@k avec k très grand peut récompenser des réponses devinées au hasard, surtout pour les réponses numériques simples. Les auteurs eux-mêmes signalent que leurs expériences portent sur des modèles et des budgets de RL modestes.</p>

@@ -25,7 +25,7 @@
 <tr><td>2026</td><td>JEPA platonicienne</td><td><a href="#p93">93</a></td><td><a href="#tf-10">X</a></td></tr>
 <tr><td>2026</td><td>Concepts suivants</td><td><a href="#p96">96</a></td><td><a href="#tf-10">X</a></td></tr>
 </table>
-<p>La synthèse sur l'attention de Niu et al. (<a href="#p87">fiche 87</a>) couvre toute la période et sert de complément à la partie I. Les cartes système d'Anthropic et d'OpenAI (fiches 11 à 15, 21 à 23, 48, 97 à 102) ne décrivent presque jamais l'architecture des modèles qu'elles présentent, mais tous sont des Transformers décodeurs, très probablement à mélange d'experts pour les plus grands ; gpt-oss (<a href="#p30">fiche 30</a>), le seul modèle d'OpenAI à poids ouverts de la collection, en donne une idée : un MoE de 117 milliards de paramètres (5,1 milliards actifs), 36 couches, attention alternant fenêtre glissante de 128 jetons et attention complète, GQA et RoPE avec YaRN.</p>
+<p>La synthèse sur l'attention de Niu et al. (<a href="#p87">fiche 87</a>) couvre toute la période et sert de complément à la partie I. Les cartes système d'Anthropic et d'OpenAI (fiches 11 à 15, 21 à 23, 48, 97 à 102) ne décrivent presque jamais l'architecture des modèles qu'elles présentent, mais tous sont des Transformers décodeurs, très probablement à mélange d'experts pour les plus grands ; gpt-oss (<a href="#p30">fiche 30</a>), le seul modèle d'OpenAI à poids ouverts de la collection, en donne une idée : un MoE de 117 milliards de <a href="#g-parametre">paramètres</a> (5,1 milliards actifs), 36 couches, attention alternant fenêtre glissante de 128 jetons et attention complète, GQA et RoPE avec YaRN.</p>
 
 <h4>11.2 Ce qui a changé depuis 2017, et ce qui n'a pas changé</h4>
 <p>Si l'on compare le Transformer de base de 2017 à un modèle frontière ouvert de 2026, la liste des changements est longue :</p>
@@ -42,7 +42,7 @@
 <tr><td>Données</td><td>4,5 M paires</td><td>≈ 3 × 10¹³ jetons</td></tr>
 <tr><td>Précision</td><td>FP32</td><td>BF16, FP8</td></tr>
 </table>
-<p>Pourtant, l'essentiel est intact : une séquence de vecteurs, un flux résiduel, une alternance d'attention softmax multi-têtes par produit scalaire et de FFN appliqués position par position. Le cœur de l'architecture est l'un des objets techniques les plus stables de l'histoire récente de l'informatique. Le papier de 2017 compte parmi les plus cités de tous les temps, et ses huit auteurs ont presque tous quitté Google pour fonder ou rejoindre des entreprises du domaine (Cohere, Character.AI, Essential AI, Sakana AI, NEAR, Inceptive, OpenAI) ; Noam Shazeer y est revenu en 2024.</p>
+<p>Pourtant, l'essentiel est intact : une séquence de vecteurs, un flux résiduel, une alternance d'attention softmax multi-têtes par <a href="#g-produit-scalaire">produit scalaire</a> et de FFN appliqués position par position. Le cœur de l'architecture est l'un des objets techniques les plus stables de l'histoire récente de l'informatique. Le papier de 2017 compte parmi les plus cités de tous les temps, et ses huit auteurs ont presque tous quitté Google pour fonder ou rejoindre des entreprises du domaine (Cohere, Character.AI, Essential AI, Sakana AI, NEAR, Inceptive, OpenAI) ; Noam Shazeer y est revenu en 2024.</p>
 
 <h4>11.3 Questions ouvertes</h4>
 <ul>
@@ -55,14 +55,14 @@
 
 <h4>11.4 Dix questions pour vérifier sa compréhension</h4>
 <ol>
-<li><b>Pourquoi un RNN ne peut-il pas être entraîné en parallèle sur les positions d'une séquence, alors qu'un Transformer le peut ?</b> L'état <i>h<sub>t</sub></i> dépend de <i>h</i><sub><i>t</i>−1</sub> ; dans un Transformer, le masque causal suffit à empêcher chaque position de voir le futur, et toutes les positions sont calculées à la fois (sections 1.5 et 7.1).</li>
+<li><b>Pourquoi un <a href="#g-reseau-recurrent">RNN</a> ne peut-il pas être entraîné en parallèle sur les positions d'une séquence, alors qu'un Transformer le peut ?</b> L'état <i>h<sub>t</sub></i> dépend de <i>h</i><sub><i>t</i>−1</sub> ; dans un Transformer, le <a href="#g-masque-causal">masque causal</a> suffit à empêcher chaque position de voir le futur, et toutes les positions sont calculées à la fois (sections 1.5 et 7.1).</li>
 <li><b>Que se passerait-il sans la division par √<i>d</i><sub>k</sub> ?</b> Les scores auraient un écart-type de √<i>d</i><sub>k</sub>, la softmax saturerait et ses gradients s'annuleraient (section 3.3).</li>
 <li><b>Pourquoi séparer clés et valeurs ?</b> Ce qui permet de trouver une information n'est pas ce qu'il faut transmettre une fois trouvée (section 3.1).</li>
 <li><b>Que voit un Transformer sans encodage de position ?</b> Un ensemble de jetons : la sortie est équivariante par permutation. Seul le masque causal brise cette symétrie (sections 2.6 et 5.6).</li>
 <li><b>Pourquoi RoPE ne dépend-il que des positions relatives ?</b> Le produit scalaire de deux vecteurs tournés de <i>m</i>θ et <i>n</i>θ ne dépend que de (<i>m</i> − <i>n</i>)θ (section 5.4).</li>
 <li><b>Où se trouve la plupart des paramètres d'un Transformer dense ?</b> Dans les FFN, environ les deux tiers, contre un tiers pour l'attention (section 4.6).</li>
-<li><b>Combien coûte l'entraînement d'un modèle de 7 milliards de paramètres sur 2 000 milliards de jetons ?</b> Environ 6 × 7·10⁹ × 2·10¹² ≈ 8,4·10²² FLOP (section 4.6).</li>
-<li><b>Pourquoi la recherche en faisceau convient-elle à la traduction mais pas au dialogue ?</b> Elle cherche la séquence la plus probable, ce qui convient quand il existe une bonne réponse, mais produit un texte terne et répétitif en génération ouverte (section 8.2).</li>
+<li><b>Combien coûte l'entraînement d'un modèle de 7 milliards de paramètres sur 2 000 milliards de jetons ?</b> Environ 6 × 7·10⁹ × 2·10¹² ≈ 8,4·10²² <a href="#g-flop">FLOP</a> (section 4.6).</li>
+<li><b>Pourquoi la <a href="#g-recherche-en-faisceau">recherche en faisceau</a> convient-elle à la traduction mais pas au dialogue ?</b> Elle cherche la séquence la plus probable, ce qui convient quand il existe une bonne réponse, mais produit un texte terne et répétitif en génération ouverte (section 8.2).</li>
 <li><b>Pourquoi la génération est-elle limitée par la mémoire plutôt que par le calcul ?</b> Chaque jeton oblige à relire tous les poids pour seulement deux opérations par paramètre (section 8.6).</li>
 <li><b>Quelle est la plus petite profondeur qui permet une tête d'induction ?</b> Deux couches : une tête de jeton précédent, puis la tête d'induction qui s'en sert (section 9.2).</li>
 </ol>

@@ -34,7 +34,7 @@ Les parties I et II définissent le harnais et montrent, papiers à l'appui, qu'
 <h4>1.2 La boucle agentique</h4>
 <p>Le cœur de tout harnais est une <a href="#g-boucle-agentique">boucle agentique</a> de quelques lignes :</p>
 <ol>
-<li>assembler le contexte : prompt système, description des outils, historique de la conversation ;</li>
+<li>assembler le contexte : <a href="#g-prompt-systeme">prompt système</a>, description des outils, historique de la conversation ;</li>
 <li>appeler le modèle ;</li>
 <li>si la réponse contient des appels d'outils, les exécuter (après autorisation si nécessaire), ajouter leurs résultats à l'historique et revenir à l'étape 1 ;</li>
 <li>sinon, afficher la réponse et attendre l'utilisateur.</li>
@@ -121,7 +121,7 @@ Depuis 2025, les laboratoires entraînent leurs modèles de code par <a href="#g
 <h3 class="part" id="harnais-2">II. Le harnais compte autant que le modèle</h3>
 
 <h4>2.1 SWE-agent : l'interface agent-ordinateur</h4>
-<p>Le premier résultat net vient de Princeton, en mai 2024. SWE-agent (<a href="#p109">fiche 109</a>) prend GPT-4 Turbo et lui donne, au lieu d'un shell Linux, une <a href="#g-aci">interface agent-ordinateur</a> (ACI) conçue pour lui : un visualiseur qui affiche 100 lignes numérotées d'un fichier, des commandes de recherche qui renvoient un résumé, une commande d'édition vérifiée par un linter. Sur SWE-bench Lite, le même modèle passe de 11 % à 18 % de tickets résolus. Les ablations sont parlantes : sans le linter, l'agent introduit une erreur de syntaxe, ne la voit pas, et s'enlise ; avec une fenêtre de fichier entière, il se perd dans le texte. Les auteurs en tirent une analogie : les humains ont des interfaces homme-machine soignées, et les modèles ont besoin d'interfaces aussi soignées, mais différentes.</p>
+<p>Le premier résultat net vient de Princeton, en mai 2024. SWE-agent (<a href="#p109">fiche 109</a>) prend GPT-4 Turbo et lui donne, au lieu d'un shell Linux, une <a href="#g-aci">interface agent-ordinateur</a> (ACI) conçue pour lui : un visualiseur qui affiche 100 lignes numérotées d'un fichier, des commandes de recherche qui renvoient un résumé, une commande d'édition vérifiée par un linter. Sur <a href="#g-swe-bench">SWE-bench</a> Lite, le même modèle passe de 11 % à 18 % de tickets résolus. Les <a href="#g-ablation">ablations</a> sont parlantes : sans le linter, l'agent introduit une erreur de syntaxe, ne la voit pas, et s'enlise ; avec une fenêtre de fichier entière, il se perd dans le texte. Les auteurs en tirent une analogie : les humains ont des interfaces homme-machine soignées, et les modèles ont besoin d'interfaces aussi soignées, mais différentes.</p>
 
 <h4>2.2 Agentless : faut-il seulement un agent ?</h4>
 <p>Deux mois plus tard, Agentless (<a href="#p111">fiche 111</a>) prend le contre-pied : plus de boucle, mais un processus fixe en trois étapes (localiser, réparer, valider) où le modèle ne choisit jamais l'étape suivante. Avec GPT-4o, il résout 32 % de SWE-bench Lite pour 70 centimes par tâche, mieux que les agents ouverts de l'époque. OpenAI l'adopte pour annoncer les scores de GPT-4o et d'o1. La leçon de 2024 est qu'avec des modèles encore fragiles, un harnais qui contraint le modèle vaut mieux qu'un harnais qui lui laisse la main.</p>
@@ -132,7 +132,7 @@ Depuis 2025, les laboratoires entraînent leurs modèles de code par <a href="#g
 <p>Pi (partie IV) applique la même philosophie à un outil quotidien : quatre outils, un prompt système de moins de mille jetons, aucune fonction qui ne soit pas indispensable. Son auteur, Mario Zechner, défend l'idée que chaque outil ajouté consomme du contexte et des choix, et qu'un modèle capable fait mieux avec moins.</p>
 
 <h4>2.4 Mesurer le couple harnais-modèle : Terminal-Bench</h4>
-<p>Les bancs d'essai d'agents mesurent toujours un <i>couple</i> : un modèle dans un harnais. Terminal-Bench 2.0 (<a href="#p115">fiche 115</a>), publié en janvier 2026 par Stanford, le Laude Institute et des chercheurs d'Anthropic, est construit pour séparer les deux. Ses 89 tâches en ligne de commande tournent chacune dans un conteneur Docker. Son outil d'évaluation, Harbor, fait tourner indifféremment Claude Code, Codex CLI, Gemini CLI, OpenHands, mini-SWE-agent et Terminus 2.</p>
+<p>Les <a href="#g-benchmark">bancs d'essai</a> d'agents mesurent toujours un <i>couple</i> : un modèle dans un harnais. Terminal-Bench 2.0 (<a href="#p115">fiche 115</a>), publié en janvier 2026 par Stanford, le Laude Institute et des chercheurs d'Anthropic, est construit pour séparer les deux. Ses 89 tâches en ligne de commande tournent chacune dans un conteneur Docker. Son outil d'évaluation, Harbor, fait tourner indifféremment Claude Code, Codex CLI, Gemini CLI, OpenHands, mini-SWE-agent et Terminus 2.</p>
 
 <figure class="fig">
 <svg viewBox="0 0 640 140" width="100%" role="img" aria-label="Scores Terminal-Bench 2.0 par couple harnais-modèle">

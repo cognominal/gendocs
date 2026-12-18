@@ -5,7 +5,7 @@
 <p>Le cœur du papier est un pipeline de génération de données de « démarrage à froid » :</p>
 <ol>
 <li><b>DeepSeek-V3</b> (papier 32), un modèle généraliste, reçoit un théorème. Il en écrit une esquisse de preuve en langage naturel et la traduit en Lean 4 sous forme d'une chaîne de <b>sous-buts</b> (lemmes intermédiaires), chacun laissé ouvert avec le mot-clé <code>sorry</code>.</li>
-<li>Un petit modèle prouveur (7 milliards de paramètres) cherche à démontrer chaque sous-but séparément, ce qui est bien plus facile que le théorème entier. Les sous-buts sont résolus récursivement, chaque preuve devenant une prémisse des suivants.</li>
+<li>Un petit modèle prouveur (7 milliards de <a href="#g-parametre">paramètres</a>) cherche à démontrer chaque sous-but séparément, ce qui est bien plus facile que le théorème entier. Les sous-buts sont résolus récursivement, chaque preuve devenant une prémisse des suivants.</li>
 <li>Quand tous les sous-buts sont prouvés, on assemble une <b>preuve formelle complète</b> et on l'associe à la chaîne de pensée de DeepSeek-V3. On obtient ainsi des données qui relient raisonnement informel de haut niveau et preuve formelle rigoureuse.</li>
 </ol>
 <p>Pour les problèmes que le prouveur ne résout pas de bout en bout mais dont tous les sous-buts sont résolus, ces données synthétiques servent d'exemples de démarrage à froid. Un curriculum de sous-buts de difficulté croissante est aussi construit.</p>
@@ -22,7 +22,7 @@
 <ul>
 <li><b>MiniF2F-test</b> (problèmes de compétition de niveau lycée formalisés) : <b>88,9 %</b> en Pass@8192, un nouvel état de l'art.</li>
 <li><b>PutnamBench</b> (concours universitaire Putnam) : 49 problèmes sur 658 résolus.</li>
-<li><b>ProverBench</b>, un nouveau benchmark de 325 problèmes formalisés, dont 15 problèmes des AIME 2024 et 2025 : Prover-V2 en résout 6 sur 15. DeepSeek-V3 en langage naturel en résout 8 par vote majoritaire. L'écart entre raisonnement formel et informel se réduit donc nettement.</li>
+<li><b>ProverBench</b>, un nouveau <a href="#g-benchmark">benchmark</a> de 325 problèmes formalisés, dont 15 problèmes des AIME 2024 et 2025 : Prover-V2 en résout 6 sur 15. DeepSeek-V3 en langage naturel en résout 8 par vote majoritaire. L'écart entre raisonnement formel et informel se réduit donc nettement.</li>
 </ul>
 <p>Le mode CoT est nettement meilleur que le mode direct, ce qui confirme l'intérêt d'un raisonnement informel préalable, même en mathématiques formelles.</p>
 

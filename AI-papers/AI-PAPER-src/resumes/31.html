@@ -1,5 +1,5 @@
 <h4>Contexte</h4>
-<p>Depuis o1 et DeepSeek-R1, les modèles progressent en réfléchissant plus longtemps : c'est le « passage à l'échelle à l'inférence ». Mais l'attention classique du Transformer coûte un calcul quadratique en la longueur du contexte. Les longues chaînes de pensée, les tâches agentiques qui durent des heures et l'analyse de milliers de documents se heurtent donc à un mur d'efficacité. Le rapport DeepSeek-V4 (avril 2026) s'attaque à ce mur. Il présente en préversion deux modèles à mélange d'experts : <b>DeepSeek-V4-Pro</b> (1 600 milliards de paramètres, dont 49 milliards actifs par token) et <b>DeepSeek-V4-Flash</b> (284 milliards, dont 13 milliards actifs). Tous deux gèrent nativement un contexte d'<b>un million de tokens</b>, et les poids sont publiés.</p>
+<p>Depuis o1 et DeepSeek-R1, les modèles progressent en réfléchissant plus longtemps : c'est le « passage à l'échelle <a href="#g-inference">à l'inférence</a> ». Mais l'attention classique du Transformer coûte un calcul quadratique en la longueur du contexte. Les longues chaînes de pensée, les tâches agentiques qui durent des heures et l'analyse de milliers de documents se heurtent donc à un mur d'efficacité. Le rapport DeepSeek-V4 (avril 2026) s'attaque à ce mur. Il présente en préversion deux modèles à mélange d'experts : <b>DeepSeek-V4-Pro</b> (1 600 milliards de <a href="#g-parametre">paramètres</a>, dont 49 milliards actifs par token) et <b>DeepSeek-V4-Flash</b> (284 milliards, dont 13 milliards actifs). Tous deux gèrent nativement un contexte d'<b>un million de tokens</b>, et les poids sont publiés.</p>
 
 <h4>L'architecture</h4>
 <p>V4 garde l'essentiel de V3 (papier 32) : les experts DeepSeekMoE et la prédiction multi-tokens. Il ajoute trois nouveautés.</p>
@@ -16,7 +16,7 @@
 <p>Comme toujours chez DeepSeek, le rapport détaille l'ingénierie :</p>
 <ul>
 <li>un noyau MoE fusionné qui superpose calcul, communication et accès mémoire ;</li>
-<li>le langage TileLang pour écrire les noyaux GPU ;</li>
+<li>le langage TileLang pour écrire les noyaux <a href="#g-gpu">GPU</a> ;</li>
 <li>des noyaux déterministes et invariants au lot, qui rendent l'entraînement et l'inférence reproductibles au bit près ;</li>
 <li>un parallélisme contextuel en deux étapes pour l'attention compressée ;</li>
 <li>un cache KV hétérogène stocké en partie sur disque, pour réutiliser les préfixes partagés.</li>
@@ -30,8 +30,8 @@
 <ul>
 <li><b>V4-Pro-Max</b> (effort de raisonnement maximal) établit un nouvel état de l'art pour les modèles ouverts.</li>
 <li>Il dépasse GPT-5.2 et Gemini 3.0 Pro en raisonnement, mais reste un peu derrière GPT-5.4 et Gemini 3.1 Pro. Les auteurs estiment eux-mêmes leur retard sur la frontière à <b>trois à six mois</b>.</li>
-<li>En contexte long, il surpasse Gemini 3.1 Pro sur les benchmarks académiques.</li>
+<li>En contexte long, il surpasse Gemini 3.1 Pro sur les <a href="#g-benchmark">benchmarks</a> académiques.</li>
 <li>En agents, il est au niveau de Kimi K2.6 et GLM-5.1 ; en interne, il dépasse Claude Sonnet 4.5 et approche Opus 4.5.</li>
 <li>V4-Flash égale Pro en raisonnement si on lui donne plus de budget de réflexion, mais reste derrière en connaissances.</li>
 </ul>
-<p>Les auteurs jugent leur architecture trop complexe et veulent la « distiller » vers l'essentiel. Ils prévoient d'explorer de nouvelles formes de parcimonie, comme des embeddings plus creux, la multimodalité et l'apprentissage en ligne. V4.1-Flash et DSec (papiers 45 et 44) prolongent ce travail.</p>
+<p>Les auteurs jugent leur architecture trop complexe et veulent la « distiller » vers l'essentiel. Ils prévoient d'explorer de nouvelles formes de parcimonie, comme des embeddings plus creux, la <a href="#g-multimodal">multimodalité</a> et l'apprentissage en ligne. V4.1-Flash et DSec (papiers 45 et 44) prolongent ce travail.</p>

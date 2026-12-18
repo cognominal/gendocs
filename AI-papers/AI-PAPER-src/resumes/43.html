@@ -20,14 +20,14 @@
 
 <h4>Sécurité</h4>
 <ul>
-<li><b>Contenus interdits</b> : sur les « Production Benchmarks », des cas difficiles tirés de la production, Sol est comparable au modèle précédent, sauf pour le contenu violent graphique et le contenu sexuel. Ce dernier est couvert par une protection supplémentaire au niveau du système.</li>
+<li><b>Contenus interdits</b> : sur les « Production <a href="#g-benchmark">Benchmarks</a> », des cas difficiles tirés de la production, Sol est comparable au modèle précédent, sauf pour le contenu violent graphique et le contenu sexuel. Ce dernier est couvert par une protection supplémentaire au niveau du système.</li>
 <li><b>Santé mentale</b> : des benchmarks <b>dynamiques</b> avec utilisateurs simulés adverses laissent la conversation évoluer selon les réponses du modèle, et chaque message de l'assistant est évalué. Sol montre une <b>régression statistiquement significative sur l'automutilation</b>, non observée lors des expérimentations en ligne. OpenAI dit enquêter sur cet écart.</li>
 <li><b>Jailbreaks</b> : une nouvelle évaluation multi-tours, avec des attaquants qui s'adaptent et escaladent, rapporte le taux de succès du défenseur dans le pire cas. Les résultats, y compris les régressions, sont présentés comme indicatifs.</li>
 <li><b>Injection de prompts</b> : attaques via les connecteurs, la recherche et les appels de fonctions.</li>
 </ul>
 
 <h4>Santé et hallucinations</h4>
-<p>Les scores HealthBench sont <b>ajustés selon la longueur</b> des réponses, car les réponses longues satisfont plus de critères sans être plus utiles. La pénalité est par exemple de 2,99 points par tranche de 500 caractères au-delà de 2 000 pour HealthBench. Avec cet ajustement, Sol progresse nettement sur GPT-5.5 Instant : +15,6 points sur HealthBench Professional (usage par des cliniciens), +8,5 sur HealthBench Hard et +3,6 sur HealthBench. Pour les hallucinations, trois jeux de requêtes sont utilisés : requêtes très factuelles, échecs signalés par les utilisateurs, et questions à fort enjeu (médicales, juridiques, financières). Sol réduit les erreurs factuelles d'environ 60 % ; Luna de plus de 60 % sur les questions à fort enjeu et d'environ 30 % sur les autres.</p>
+<p>Les scores HealthBench sont <b>ajustés selon la longueur</b> des réponses, car les réponses longues satisfont plus de critères sans être plus utiles. La pénalité est par exemple de 2,99 points par tranche de 500 caractères au-delà de 2 000 pour HealthBench. Avec cet <a href="#g-ajustement">ajustement</a>, Sol progresse nettement sur GPT-5.5 Instant : +15,6 points sur HealthBench Professional (usage par des cliniciens), +8,5 sur HealthBench Hard et +3,6 sur HealthBench. Pour les hallucinations, trois jeux de requêtes sont utilisés : requêtes très factuelles, échecs signalés par les utilisateurs, et questions à fort enjeu (médicales, juridiques, financières). Sol réduit les erreurs factuelles d'environ 60 % ; Luna de plus de 60 % sur les questions à fort enjeu et d'environ 30 % sur les autres.</p>
 
 <h4>Intérêt</h4>
 <p>Ce document illustre la pratique des « mises à jour » de modèles en production, documentées par des addenda plus courts. Il montre aussi la place croissante de la protection des mineurs et de la santé mentale dans les system cards grand public, et la vigilance méthodologique sur des benchmarks qui récompensent la verbosité.</p>

@@ -5,7 +5,7 @@
 <p>Les auteurs définissent l'<b>auto-correction intrinsèque</b> : le modèle corrige sa réponse en s'appuyant uniquement sur ses capacités, sans aucun retour externe (ni outil, ni test, ni humain, ni réponse de référence). Ils remarquent que plusieurs résultats positifs antérieurs utilisaient en fait des <b>étiquettes de vérité</b> (« oracle ») pour décider quand arrêter la correction : on arrête dès que la réponse est juste, ce qui empêche de dégrader une bonne réponse. C'est irréaliste en pratique.</p>
 
 <h4>Résultats</h4>
-<p>Avec GPT-3.5, GPT-4 et Llama-2 sur GSM8K, CommonsenseQA et HotpotQA, avec un prompt de type « Relis ta réponse et trouve les problèmes » :</p>
+<p>Avec GPT-3.5, GPT-4 et Llama-2 sur <a href="#g-gsm8k">GSM8K</a>, CommonsenseQA et HotpotQA, avec un prompt de type « Relis ta réponse et trouve les problèmes » :</p>
 <ul>
 <li>sans oracle, les performances <b>baissent</b> après auto-correction ; sur CommonsenseQA, GPT-3.5 perd une dizaine de points ;</li>
 <li>le modèle change plus souvent une bonne réponse en mauvaise que l'inverse : il ne sait pas juger si sa réponse est correcte ;</li>

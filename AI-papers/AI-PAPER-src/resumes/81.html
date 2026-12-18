@@ -14,14 +14,14 @@
 
 <h4>Résultats</h4>
 <ul>
-<li>Sur quatre benchmarks de mathématiques et de raisonnement (dont GSM8K, MATH-500 et AIME) et deux familles de modèles (dont des modèles Qwen et DeepSeek-R1 distillés), REFRAIN réduit l'usage de jetons de <b>20 à 55 %</b>.</li>
+<li>Sur quatre <a href="#g-benchmark">benchmarks</a> de mathématiques et de raisonnement (dont <a href="#g-gsm8k">GSM8K</a>, MATH-500 et AIME) et deux familles de modèles (dont des modèles Qwen et DeepSeek-R1 distillés), REFRAIN réduit l'usage de jetons de <b>20 à 55 %</b>.</li>
 <li>La précision est maintenue, voire améliorée, par rapport à la chaîne de pensée complète : interrompre une réflexion redondante évite aussi que le modèle ne « se convainque » d'une mauvaise réponse à force de douter.</li>
 <li>REFRAIN dépasse les méthodes d'arrêt fondées sur la confiance seule ou sur des seuils fixes.</li>
-<li>Les ablations montrent que chacune des deux étapes du discriminateur et l'adaptation du seuil contribuent au résultat.</li>
+<li>Les <a href="#g-ablation">ablations</a> montrent que chacune des deux étapes du discriminateur et l'adaptation du seuil contribuent au résultat.</li>
 </ul>
 
 <h4>Portée</h4>
-<p>REFRAIN illustre un message de cette famille de travaux : savoir <b>quand</b> s'arrêter est une dimension du passage à l'échelle au moment de l'inférence, au même titre que savoir réfléchir plus. La méthode s'ajoute à n'importe quel modèle sans réentraînement, ce qui la rend facile à déployer. Elle peut toutefois arrêter une réflexion qui aurait fini par trouver une erreur subtile.</p>
+<p>REFRAIN illustre un message de cette famille de travaux : savoir <b>quand</b> s'arrêter est une dimension du passage à l'échelle au moment de <a href="#g-inference">l'inférence</a>, au même titre que savoir réfléchir plus. La méthode s'ajoute à n'importe quel modèle sans réentraînement, ce qui la rend facile à déployer. Elle peut toutefois arrêter une réflexion qui aurait fini par trouver une erreur subtile.</p>
 
 <h4>Liens</h4>
 <p>REFRAIN appartient à la famille des méthodes adaptatives (L2) décrites dans la synthèse « Reasoning on a Budget » (papier 79). CALM (papier 83) propose une alternative qui, au lieu de couper la réflexion, oriente le décodage vers la conclusion. Le papier 84 étudie la structure de la surréflexion que ces méthodes cherchent à réduire, et le papier 82 rappelle qu'une réflexion plus courte peut aussi devenir moins surveillable.</p>

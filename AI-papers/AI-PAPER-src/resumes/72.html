@@ -8,10 +8,10 @@
 <li><b>difficulté</b> : on garde les questions que deux modèles Qwen ne savent pas résoudre, et qui donnent de longues traces ;</li>
 <li><b>diversité</b> : on échantillonne parmi 50 domaines (classification MSC).</li>
 </ul>
-<p>Résultat : <b>s1K</b>, 1 000 exemples seulement. Les ablations montrent que chacun des trois critères compte : 1 000 exemples choisis au hasard, ou les plus longs seulement, donnent de moins bons résultats. Entraîner sur les 59 000 n'apporte presque rien de plus.</p>
+<p>Résultat : <b>s1K</b>, 1 000 exemples seulement. Les <a href="#g-ablation">ablations</a> montrent que chacun des trois critères compte : 1 000 exemples choisis au hasard, ou les plus longs seulement, donnent de moins bons résultats. Entraîner sur les 59 000 n'apporte presque rien de plus.</p>
 
 <h4>L'entraînement</h4>
-<p>Un simple affinage supervisé de Qwen2.5-32B-Instruct sur s1K : <b>26 minutes sur 16 GPU H100</b>. Pas d'apprentissage par renforcement.</p>
+<p>Un simple affinage supervisé de Qwen2.5-32B-Instruct sur s1K : <b>26 minutes sur 16 <a href="#g-gpu">GPU</a> H100</b>. Pas d'apprentissage par renforcement.</p>
 
 <h4>Le budget forcing</h4>
 <p>Pour contrôler la durée de réflexion au moment du test, les auteurs proposent une technique de décodage très simple :</p>
@@ -19,7 +19,7 @@
 <li>pour <b>raccourcir</b> : quand le budget de jetons est atteint, on ajoute le délimiteur de fin de réflexion et « Final Answer: », ce qui force le modèle à conclure ;</li>
 <li>pour <b>allonger</b> : quand le modèle veut s'arrêter, on supprime le délimiteur de fin et on ajoute « <b>Wait</b> ». Le modèle reprend sa réflexion, et revérifie souvent sa réponse, corrigeant parfois une erreur.</li>
 </ul>
-<p>Comparé à d'autres méthodes de contrôle (indiquer un nombre de jetons ou d'étapes dans le prompt, échantillonnage par rejet sur la longueur), le budget forcing offre le meilleur contrôle et la meilleure progression.</p>
+<p>Comparé à d'autres méthodes de contrôle (indiquer un nombre de jetons ou d'étapes dans le prompt, <a href="#g-echantillonnage">échantillonnage</a> par rejet sur la longueur), le budget forcing offre le meilleur contrôle et la meilleure progression.</p>
 
 <h4>Résultats</h4>
 <ul>

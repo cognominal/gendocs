@@ -4,7 +4,7 @@
 <ul>
 <li>des <b>outils propres au domaine</b> : un navigateur, un compilateur Lean, un scanner réseau, un graphe ComfyUI ;</li>
 <li>un <b>environnement</b> adapté : machine virtuelle avec écran, conteneur d'outils offensifs, accès à des API de génération ;</li>
-<li>un <b>vérificateur</b>, quand le domaine en a un : les tests pour le code, le noyau de Lean pour les preuves, l'exploit qui fonctionne en cybersécurité. Pour les images et les vidéos, il n'y en a pas, et on se rabat sur un modèle juge ;</li>
+<li>un <b>vérificateur</b>, quand le domaine en a un : les tests pour le code, le noyau de Lean pour les preuves, l'exploit qui fonctionne en cybersécurité. Pour les images et les vidéos, il n'y en a pas, et on se rabat sur un <a href="#g-llm-juge">modèle juge</a> ;</li>
 <li>souvent un <b>déroulé imposé</b>, dans l'esprit d'Agentless (<a href="#p111">fiche 111</a>) : planifier, chercher, rédiger, vérifier.</li>
 </ul>
 
@@ -28,7 +28,7 @@
 <p>La génération de médias passe par d'autres modèles que les LLM : modèles de <a href="#g-diffusion-modele-de">diffusion</a> pour l'image (Flux, Stable Diffusion, gpt-image, Imagen, la série « Nano Banana » de Gemini), modèles vidéo (Veo, Sora, Kling, Seedance, Runway), modèles de voix et de musique. Le LLM n'y génère pas l'image ; il <b>orchestre</b>. Le harnais lui donne trois choses : des outils qui appellent les générateurs, la vision pour regarder le résultat, et des outils de montage pour assembler. Il existe trois manières de faire.</p>
 
 <h5>Le harnais intégré à l'application</h5>
-<p>Dans ChatGPT ou Gemini, le modèle de conversation réécrit la demande en prompt détaillé, appelle le générateur, montre l'image et la retouche sur demande. Depuis GPT-4o (mars 2025) et Gemini 2.5 Flash Image (août 2025), le même modèle multimodal comprend et produit l'image, ce qui rend l'édition conversationnelle (« même scène, mais de nuit ») bien plus fiable. Sora 2 (octobre 2025) a sa propre application. C'est le harnais le plus simple, mais il est fermé : un seul fournisseur, peu de contrôle.</p>
+<p>Dans ChatGPT ou Gemini, le modèle de conversation réécrit la demande en prompt détaillé, appelle le générateur, montre l'image et la retouche sur demande. Depuis GPT-4o (mars 2025) et Gemini 2.5 Flash Image (août 2025), le même modèle <a href="#g-multimodal">multimodal</a> comprend et produit l'image, ce qui rend l'édition conversationnelle (« même scène, mais de nuit ») bien plus fiable. Sora 2 (octobre 2025) a sa propre application. C'est le harnais le plus simple, mais il est fermé : un seul fournisseur, peu de contrôle.</p>
 
 <h5>Le graphe de nœuds : ComfyUI</h5>
 <p>ComfyUI (2023) est l'atelier des professionnels. Une chaîne de génération y est un graphe : charger un modèle, encoder le texte, échantillonner, appliquer un ControlNet pour imposer une pose, agrandir, passer à un modèle vidéo. Le graphe s'enregistre en JSON et se rejoue. C'est puissant et reproductible, mais il faut connaître des milliers de nœuds. ComfyBench (<a href="#p113">fiche 113</a>) a mesuré en 2024 si un agent pouvait construire ces graphes à partir d'une consigne. La réponse : oui pour reproduire ou combiner des workflows connus, rarement pour en inventer un, avec seulement 15 % des tâches créatives réussies. Le choix clé de ComfyAgent est de représenter le graphe <i>sous forme de code</i>, comme CodeAct, parce que les LLM écrivent mieux du code qu'un JSON de nœuds.</p>

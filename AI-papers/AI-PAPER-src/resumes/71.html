@@ -1,5 +1,5 @@
 <h4>Le contexte</h4>
-<p>Le 20 janvier 2025, deux laboratoires chinois publient le même jour des modèles de raisonnement au niveau d'o1 (papier 69) : DeepSeek-R1 (papier 33) et <b>Kimi k1.5</b> de Moonshot AI. Les deux rapports décrivent un apprentissage par renforcement à grande échelle avec des récompenses vérifiables, sans recherche arborescente explicite. Celui de Kimi insiste sur l'échelle du contexte et sur la multimodalité.</p>
+<p>Le 20 janvier 2025, deux laboratoires chinois publient le même jour des modèles de raisonnement au niveau d'o1 (papier 69) : DeepSeek-R1 (papier 33) et <b>Kimi k1.5</b> de Moonshot AI. Les deux rapports décrivent un apprentissage par renforcement à grande échelle avec des récompenses vérifiables, sans recherche arborescente explicite. Celui de Kimi insiste sur l'échelle du contexte et sur la <a href="#g-multimodal">multimodalité</a>.</p>
 
 <h4>Les choix clés</h4>
 <ul>
@@ -14,11 +14,11 @@
 <p>Le rapport consacre une partie importante au transfert du raisonnement long vers des modèles qui répondent court, pour un usage plus économique :</p>
 <ul>
 <li>fusion des poids d'un modèle long et d'un modèle court ;</li>
-<li>échantillonnage par rejet en gardant la réponse correcte la plus courte ;</li>
+<li><a href="#g-echantillonnage">échantillonnage</a> par rejet en gardant la réponse correcte la plus courte ;</li>
 <li>DPO avec la réponse courte comme préférée ;</li>
 <li>RL avec une forte pénalité de longueur.</li>
 </ul>
-<p>La version courte de k1.5 dépasse largement GPT-4o et Claude 3.5 Sonnet : <b>60,8</b> à l'AIME 2024 et 94,6 sur MATH-500, soit jusqu'à +550 % par rapport aux modèles comparables sur certains benchmarks.</p>
+<p>La version courte de k1.5 dépasse largement GPT-4o et Claude 3.5 Sonnet : <b>60,8</b> à l'AIME 2024 et 94,6 sur MATH-500, soit jusqu'à +550 % par rapport aux modèles comparables sur certains <a href="#g-benchmark">benchmarks</a>.</p>
 
 <h4>Résultats en mode long</h4>
 <ul>

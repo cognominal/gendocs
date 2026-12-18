@@ -9,7 +9,7 @@
 <tr><td>Produit = composée</td><td>tourner puis cisailler</td><td>empiler des couches</td></tr>
 <tr><td>Non-commutativité</td><td>RC ≠ CR</td><td>l'ordre des couches fait la fonction</td></tr>
 <tr><td>Affine, homogène</td><td>translation 3 × 3</td><td>biais d'une couche</td></tr>
-<tr><td>Produit scalaire</td><td>angle entre deux flèches</td><td>score requête-clé, similarité cosinus</td></tr>
+<tr><td><a href="#g-produit-scalaire">Produit scalaire</a></td><td>angle entre deux flèches</td><td>score requête-clé, similarité cosinus</td></tr>
 <tr><td>Orthogonale</td><td>rotation</td><td>RoPE, Muon, rotations avant quantification</td></tr>
 <tr><td>Valeurs propres</td><td>directions étirées</td><td>explosion ou évanouissement des gradients</td></tr>
 <tr><td>SVD, rang faible</td><td>cercle → ellipse</td><td>LoRA, MLA, compression</td></tr>
@@ -36,7 +36,7 @@
 <li><b>Deux matrices 2 × 2 commutent-elles toujours ?</b> Non : la rotation de 90° et le cisaillement donnent RC ≠ CR. Ce sont les rotations du plan qui commutent entre elles ; en dimension 3, même les rotations ne commutent plus.</li>
 <li><b>Que signifie un déterminant nul ?</b> Que la transformation écrase l'espace sur une dimension inférieure ; elle n'est pas inversible et son rang n'est pas maximal.</li>
 <li><b>Pourquoi deux couches <code>nn.Linear</code> consécutives sans activation sont-elles inutiles ?</b> Parce que le produit de leurs matrices est une seule matrice : elles calculent une fonction linéaire, qu'une seule couche aurait pu calculer.</li>
-<li><b>Comment s'écrit correctement ReLU et que fait-elle ?</b> ReLU, pour <i>Rectified Linear Unit</i>, vaut max(0, x). Sa dérivée vaut 0 ou 1, ce qui évite l'évanouissement des gradients des sigmoïdes, et elle rend le réseau affine par morceaux.</li>
+<li><b>Comment s'écrit correctement ReLU et que fait-elle ?</b> ReLU, pour <i>Rectified Linear Unit</i>, vaut max(0, x). Sa dérivée vaut 0 ou 1, ce qui évite l'évanouissement des gradients des <a href="#g-fonction-d-activation">sigmoïdes</a>, et elle rend le réseau affine par morceaux.</li>
 <li><b>Pourquoi divise-t-on les scores d'attention par √d<sub>k</sub> ?</b> Parce que le produit scalaire de deux vecteurs aléatoires de dimension d<sub>k</sub> a un écart-type √d<sub>k</sub> ; sans correction, la softmax saturerait.</li>
 <li><b>Comment PyTorch découpe-t-il les têtes d'attention sans copier les données ?</b> Par un <code>view</code> qui sépare la dernière dimension en (H, d<sub>h</sub>) et un <code>transpose</code> qui change les pas ; les deux sont des vues.</li>
 <li><b>Pourquoi le score de RoPE ne dépend-il que de la distance entre jetons ?</b> Parce que R(m)ᵀR(n) = R(n − m) : les rotations du plan se composent en additionnant leurs angles, et la transposée d'une rotation est son inverse.</li>

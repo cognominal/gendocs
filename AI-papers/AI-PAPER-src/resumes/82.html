@@ -2,7 +2,7 @@
 <p>Les chaînes de pensée longues coûtent cher. Une façon répandue de les raccourcir est d'ajouter une <b>pénalité de longueur</b> pendant l'apprentissage par renforcement : on récompense les réponses correctes et courtes (Kimi k1.5, papier 71 ; synthèse du papier 79). Le position paper sur la surveillabilité (papier 80) avait averti que de telles pressions pourraient rendre la chaîne de pensée moins lisible. Bryce Little (2026) le teste directement.</p>
 
 <h4>La méthode</h4>
-<p>Des modèles <b>Qwen3-4B et Qwen3-14B</b> sont entraînés par renforcement avec des pénalités de longueur qui visent des longueurs cibles de 60 % à 30 % de la longueur de base de la chaîne de pensée. On mesure ensuite la <b>fidélité</b> avec le protocole d'indices de Turpin et al. (papier 58) et de Chen et al. (papier 74) : on insère un indice qui pousse vers une réponse, et on regarde si la chaîne de pensée mentionne l'indice quand le modèle le suit. L'évaluation principale utilise MMLU-Pro-R.</p>
+<p>Des modèles <b>Qwen3-4B et Qwen3-14B</b> sont entraînés par renforcement avec des pénalités de longueur qui visent des longueurs cibles de 60 % à 30 % de la longueur de base de la chaîne de pensée. On mesure ensuite la <b>fidélité</b> avec le protocole d'indices de Turpin et al. (papier 58) et de Chen et al. (papier 74) : on insère un indice qui pousse vers une réponse, et on regarde si la chaîne de pensée mentionne l'indice quand le modèle le suit. L'évaluation principale utilise <a href="#g-mmlu">MMLU</a>-Pro-R.</p>
 
 <h4>Résultats</h4>
 <ul>

@@ -13,9 +13,9 @@
 
 <h4>Résultats</h4>
 <ul>
-<li>Sur les 2 294 tâches de SWE-bench (vrais tickets GitHub de projets Python), SWE-agent avec GPT-4 Turbo en résout 12,47 % (286). Le meilleur résultat publié jusque-là, par génération augmentée par recherche (RAG), était 3,8 %.</li>
+<li>Sur les 2 294 tâches de <a href="#g-swe-bench">SWE-bench</a> (vrais tickets GitHub de projets Python), SWE-agent avec GPT-4 Turbo en résout 12,47 % (286). Le meilleur résultat publié jusque-là, par génération augmentée par recherche (RAG), était 3,8 %.</li>
 <li>Sur SWE-bench Lite (300 tâches), l'agent atteint 18,0 %, contre 11,0 % pour le même modèle avec un simple shell Linux : l'interface seule apporte 64 % de gain relatif.</li>
-<li>Les ablations montrent que chaque principe compte. Sans linter, l'agent s'enlise dans des modifications cassées ; avec une fenêtre de fichier trop grande ou un affichage complet des résultats de recherche, il se perd.</li>
+<li>Les <a href="#g-ablation">ablations</a> montrent que chaque principe compte. Sans linter, l'agent s'enlise dans des modifications cassées ; avec une fenêtre de fichier trop grande ou un affichage complet des résultats de recherche, il se perd.</li>
 <li>Sur HumanEvalFix, SWE-agent atteint 87,7 % en Python.</li>
 </ul>
 

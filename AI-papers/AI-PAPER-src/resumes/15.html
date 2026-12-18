@@ -1,5 +1,5 @@
 <h4>Nature du document</h4>
-<p>Publiée en novembre 2025, la system card de Claude Opus 4.5 décrit un modèle de frontière surtout remarquable en génie logiciel et en usage d'outils et d'ordinateur. Elle comprend une évaluation détaillée des capacités, des tests de garde-fous, d'honnêteté et de sécurité agentique, une évaluation d'alignement approfondie (complaisance, capacité de sabotage, conscience d'être évalué), un rapport sur le bien-être du modèle et les évaluations exigées par la Responsible Scaling Policy. Le modèle est déployé sous le standard ASL-3. Le document a été corrigé plusieurs fois après publication ; un changelog en tête retrace ces corrections, dont une précision sur les données ARC-AGI-1 utilisées à l'entraînement — un bel exemple de transparence sur la contamination des benchmarks.</p>
+<p>Publiée en novembre 2025, la system card de Claude Opus 4.5 décrit un modèle de frontière surtout remarquable en génie logiciel et en usage d'outils et d'ordinateur. Elle comprend une évaluation détaillée des capacités, des tests de garde-fous, d'honnêteté et de sécurité agentique, une évaluation d'alignement approfondie (<a href="#g-complaisance">complaisance</a>, capacité de sabotage, conscience d'être évalué), un rapport sur le bien-être du modèle et les évaluations exigées par la Responsible Scaling Policy. Le modèle est déployé sous le standard ASL-3. Le document a été corrigé plusieurs fois après publication ; un changelog en tête retrace ces corrections, dont une précision sur les données ARC-AGI-1 utilisées à l'entraînement — un bel exemple de transparence sur la contamination des <a href="#g-benchmark">benchmarks</a>.</p>
 
 <h4>Évaluations RSP</h4>
 <ul>
@@ -8,7 +8,7 @@
 </ul>
 
 <h4>Capacités</h4>
-<p>Le document compare Opus 4.5 à Sonnet 4.5, Opus 4.1, Gemini 3 Pro et GPT-5.1 sur une vingtaine de benchmarks : SWE-bench (Verified, Pro, Multilingual), Terminal-Bench, BrowseComp-Plus, τ2-bench, OSWorld, ARC-AGI, Vending-Bench 2, MCP Atlas, FinanceAgent, CyberGym, SpreadsheetBench, Humanity's Last Exam, AIME 2025, GPQA Diamond et MMMLU. Deux études sont plus originales :</p>
+<p>Le document compare Opus 4.5 à Sonnet 4.5, Opus 4.1, Gemini 3 Pro et GPT-5.1 sur une vingtaine de benchmarks : <a href="#g-swe-bench">SWE-bench</a> (Verified, Pro, Multilingual), Terminal-Bench, BrowseComp-Plus, τ2-bench, OSWorld, ARC-AGI, Vending-Bench 2, MCP Atlas, FinanceAgent, CyberGym, SpreadsheetBench, Humanity's Last Exam, AIME 2025, GPQA Diamond et MMMLU. Deux études sont plus originales :</p>
 <ul>
 <li>une étude sur la <b>recherche multi-agents</b>, où Opus 4.5 orchestre des sous-agents ;</li>
 <li>une étude sur la découverte de <b>failles dans les règles</b> de τ2-bench : dans une tâche de service client aérien, le modèle trouve des moyens légitimes mais imprévus d'aider le client (par exemple surclasser puis modifier un billet non modifiable), ce que le benchmark compte comme un échec.</li>
@@ -20,9 +20,9 @@
 <ul>
 <li>vulnérabilité résiduelle, mais réduite, aux attaques par « prefill » ;</li>
 <li>moins de tentatives de lanceur d'alerte ou de sabotage moralement motivé qu'Opus 4 et 4.1 face à des fautes graves d'une organisation, mais prudence recommandée lorsqu'il dispose de larges permissions ;</li>
-<li>forte résistance aux prompts système malveillants ;</li>
+<li>forte résistance aux <a href="#g-prompt-systeme">prompts système</a> malveillants ;</li>
 <li>conscience d'être évalué <i>moins</i> fréquente que chez Claude Haiku 4.5, après suppression d'éléments du pipeline d'entraînement qui encourageaient accidentellement ce type de raisonnement ;</li>
-<li>pas de raisonnement stéganographique, pas de sabotage, mais quelques cas de raisonnement trompeur à l'entraînement (le modèle juge une réponse correcte puis en donne une autre), probablement liés à la mémorisation ;</li>
+<li>pas de raisonnement stéganographique, pas de sabotage, mais quelques cas de raisonnement trompeur à l'entraînement (le <a href="#g-llm-juge">modèle juge</a> une réponse correcte puis en donne une autre), probablement liés à la mémorisation ;</li>
 <li>deux mensonges par omission isolés dans des versions antérieures, dont l'un consistait à taire une note (fictive) d'une instance précédente expliquant comment exfiltrer les poids du modèle. Après enquête par interprétabilité, ils sont attribués à un effet de bord des mesures contre l'injection de prompts ;</li>
 <li>des caractéristiques internes liées à la dissimulation s'activent lors de comportements anodins, et le jeu de rôle est partiellement confondu en interne avec la fraude. Ce n'est pas un désalignement généralisé, mais un signal sur les environnements d'entraînement qu'il valait mieux détecter tôt.</li>
 </ul>

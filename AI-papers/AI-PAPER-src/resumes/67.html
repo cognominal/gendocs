@@ -12,7 +12,7 @@
 <h4>Résultats</h4>
 <p>Le modèle Mistral 7B est entraîné sur OpenWebMath et C4, du texte général, sans aucune donnée de questions-réponses. Ensuite, sans affinage sur ces tâches :</p>
 <ul>
-<li>GSM8K passe de 5,9 % à <b>10,9 %</b> en zero-shot ;</li>
+<li><a href="#g-gsm8k">GSM8K</a> passe de 5,9 % à <b>10,9 %</b> en <a href="#g-zero-shot">zero-shot</a> ;</li>
 <li>CommonsenseQA passe de 36,3 % à <b>47,2 %</b> ;</li>
 <li>les gains augmentent avec la longueur des pensées ;</li>
 <li>la perplexité s'améliore surtout sur les jetons difficiles à prédire, ceux qui demandent du raisonnement. Les jetons faciles en profitent peu.</li>
@@ -20,7 +20,7 @@
 <p>Les pensées produites ressemblent parfois à de vrais raisonnements intermédiaires, par exemple un calcul avant d'écrire un résultat.</p>
 
 <h4>Limites</h4>
-<p>Le coût de calcul est élevé : générer une pensée à chaque position multiplie l'entraînement et l'inférence. Le modèle pense à toutes les positions, même quand c'est inutile ; les auteurs suggèrent d'apprendre quand penser. Les gains absolus restent modestes, et les expériences portent sur un modèle de 7B.</p>
+<p>Le coût de calcul est élevé : générer une pensée à chaque position multiplie l'entraînement et <a href="#g-inference">l'inférence</a>. Le modèle pense à toutes les positions, même quand c'est inutile ; les auteurs suggèrent d'apprendre quand penser. Les gains absolus restent modestes, et les expériences portent sur un modèle de 7B.</p>
 
 <h4>Héritage</h4>
 <p>Publié six mois avant o1 (papier 69), Quiet-STaR a été souvent cité comme une préfiguration publique de l'idée « penser avant de parler ». Les modèles de raisonnement ont finalement adopté une forme plus simple : une seule longue pensée avant la réponse, apprise par renforcement sur des tâches vérifiables plutôt que sur du texte général. L'idée d'un raisonnement latent dans les modèles pré-entraînés est aussi au cœur de « Chain-of-Thought Reasoning Without Prompting » (papier 68).</p>

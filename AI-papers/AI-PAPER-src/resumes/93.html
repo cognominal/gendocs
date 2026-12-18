@@ -10,7 +10,7 @@
 <p>La convergence n'est donc pas un effet magique de l'échelle : elle découle du choix des vues.</p>
 
 <h4>Pourquoi les LLM ont besoin d'échelle</h4>
-<p>Les auteurs montrent que la <b>prédiction du jeton suivant</b> est une JEPA avec de <b>« mauvaises vues »</b> : le contexte et le jeton suivant ne sont pas deux observations d'une même scène, mais deux morceaux de texte liés de façon bruitée. L'alignement avec les autres modalités n'apparaît alors que lentement, avec beaucoup de données et de paramètres. Cela explique pourquoi l'hypothèse platonicienne semblait liée à la taille des modèles.</p>
+<p>Les auteurs montrent que la <b>prédiction du jeton suivant</b> est une JEPA avec de <b>« mauvaises vues »</b> : le contexte et le jeton suivant ne sont pas deux observations d'une même scène, mais deux morceaux de texte liés de façon bruitée. L'alignement avec les autres modalités n'apparaît alors que lentement, avec beaucoup de données et de <a href="#g-parametre">paramètres</a>. Cela explique pourquoi l'hypothèse platonicienne semblait liée à la taille des modèles.</p>
 
 <h4>Résultats expérimentaux</h4>
 <ul>
@@ -21,4 +21,4 @@
 </ul>
 
 <h4>Portée</h4>
-<p>Le papier donne une explication théorique à une observation empirique importante, et un argument pour l'approche JEPA contre la prédiction autorégressive de jetons. C'est le programme de recherche de LeCun, qui soutient depuis longtemps que les LLM ne suffiront pas pour atteindre une intelligence de niveau humain et qui a fondé AMI Labs autour des modèles du monde. Le résultat ouvre des pistes pratiques : aligner des modèles de modalités différentes à faible coût, ou choisir les données d'entraînement selon la qualité des « vues ». Il reste à voir si ces avantages tiennent à l'échelle des modèles frontière.</p>
+<p>Le papier donne une explication théorique à une observation empirique importante, et un argument pour l'approche JEPA contre la prédiction <a href="#g-autoregressif">autorégressive</a> de jetons. C'est le programme de recherche de LeCun, qui soutient depuis longtemps que les LLM ne suffiront pas pour atteindre une intelligence de niveau humain et qui a fondé AMI Labs autour des modèles du monde. Le résultat ouvre des pistes pratiques : aligner des modèles de modalités différentes à faible coût, ou choisir les données d'entraînement selon la qualité des « vues ». Il reste à voir si ces avantages tiennent à l'échelle des modèles frontière.</p>

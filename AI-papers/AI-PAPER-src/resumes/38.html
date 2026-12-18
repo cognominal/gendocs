@@ -1,10 +1,10 @@
 <h4>L'idée : l'image comme compression du texte</h4>
-<p>Le coût des LLM croît avec la longueur du contexte, quadratiquement pour l'attention et linéairement pour le cache. Or une page de texte rendue en image peut être représentée par bien moins de tokens visuels qu'elle ne contient de tokens de texte. DeepSeek-OCR (Haoran Wei, Yaofeng Sun, Yukun Li, octobre 2025) pose une question audacieuse : peut-on utiliser la <b>vision comme moyen de compression</b> du texte ? Combien de tokens visuels faut-il pour décoder fidèlement N tokens de texte ? L'OCR, la reconnaissance de texte dans les images, sert de banc d'essai naturel, puisqu'il s'agit exactement de décompresser l'image en texte.</p>
+<p>Le coût des LLM croît avec la longueur du contexte, quadratiquement pour l'attention et linéairement pour le cache. Or une page de texte rendue en image peut être représentée par bien moins de tokens visuels qu'elle ne contient de tokens de texte. DeepSeek-OCR (Haoran Wei, Yaofeng Sun, Yukun Li, octobre 2025) pose une question audacieuse : peut-on utiliser la <b>vision comme moyen de compression</b> du texte ? Combien de tokens visuels faut-il pour décoder fidèlement N tokens de texte ? L'OCR, la reconnaissance de texte dans les images, sert de <a href="#g-benchmark">banc d'essai</a> naturel, puisqu'il s'agit exactement de décompresser l'image en texte.</p>
 
 <h4>Architecture</h4>
 <p>Le système comprend deux parties.</p>
 <ul>
-<li><b>DeepEncoder</b> (environ 380 millions de paramètres), conçu pour gérer de hautes résolutions avec peu de tokens et peu de mémoire. Il enchaîne :
+<li><b>DeepEncoder</b> (environ 380 millions de <a href="#g-parametre">paramètres</a>), conçu pour gérer de hautes résolutions avec peu de tokens et peu de mémoire. Il enchaîne :
 <ol>
 <li>un encodeur SAM-base (80 millions), à attention locale par fenêtres, qui perçoit les détails sur de nombreux patches ;</li>
 <li>un <b>compresseur convolutif 16×</b> qui réduit drastiquement le nombre de tokens (par exemple de 4 096 à 256 pour une image de 1024×1024) ;</li>

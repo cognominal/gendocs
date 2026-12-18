@@ -1,13 +1,13 @@
 <h4>Le goulot d'étranglement : le cache KV</h4>
 <p>Avec la généralisation des agents à long horizon, les charges de travail sont devenues <b>dominées par l'entrée</b> : un agent relit sans cesse des dépôts, des journaux, des historiques d'outils. L'attention creuse de DeepSeek-V3.2 et V4 (papier 31) a déjà réduit le coût du calcul sur contexte long. Le problème se déplace donc vers le <b>stockage et le transport du cache KV</b>, les clés et valeurs gardées en mémoire pour chaque jeton :</p>
 <ul>
-<li>le cache KV « global », toujours en mémoire HBM du GPU, est limité par sa capacité ;</li>
+<li>le cache KV « global », toujours en mémoire HBM du <a href="#g-gpu">GPU</a>, est limité par sa capacité ;</li>
 <li>le cache « persistant », conservé sur SSD ou en mémoire hôte pour réutiliser les préfixes, est limité par le disque et la bande passante.</li>
 </ul>
 <p>DeepSeek-V4.1-Flash (17 septembre 2026) pousse la compression de ce cache aussi loin que possible, en optimisant conjointement architecture, précision et déploiement.</p>
 
 <h4>Le modèle</h4>
-<p>C'est un MoE <b>multimodal</b> natif de 552 milliards de paramètres, avec un contexte d'un million de jetons, pré-entraîné sur <b>45 000 milliards de jetons</b> multimodaux. Un encodeur visuel, DeepSeek-ViT, est entraîné de zéro. L'attention creuse est apprise directement à 64K de longueur, sans phase d'attention dense.</p>
+<p>C'est un MoE <b><a href="#g-multimodal">multimodal</a></b> natif de 552 milliards de <a href="#g-parametre">paramètres</a>, avec un contexte d'un million de jetons, pré-entraîné sur <b>45 000 milliards de jetons</b> multimodaux. Un encodeur visuel, DeepSeek-ViT, est entraîné de zéro. L'attention creuse est apprise directement à 64K de longueur, sans phase d'attention dense.</p>
 
 <h4>Les innovations</h4>
 <ul>
@@ -34,4 +34,4 @@ Chaque couche garde ses requêtes propres et sa fenêtre glissante locale (SWA).
 </ul>
 
 <h4>Limites reconnues</h4>
-<p>La conclusion est d'une honnêteté notable. Les nouveaux mécanismes (sélection CSA2, reconstruction approximative) créent des <b>frontières de robustesse</b> encore mal caractérisées. Surtout, la quasi-parité sur des benchmarks saturés avec Fable 5 et GPT-6 Astra « n'implique pas » que le modèle égale les systèmes fermés sur les tâches les plus difficiles. DeepSeek poursuit donc sa stratégie, déjà visible de V2 à V4 : faire baisser le coût d'un ordre de grandeur à chaque génération et publier les poids.</p>
+<p>La conclusion est d'une honnêteté notable. Les nouveaux mécanismes (sélection CSA2, reconstruction approximative) créent des <b>frontières de robustesse</b> encore mal caractérisées. Surtout, la quasi-parité sur des <a href="#g-benchmark">benchmarks</a> saturés avec Fable 5 et GPT-6 Astra « n'implique pas » que le modèle égale les systèmes fermés sur les tâches les plus difficiles. DeepSeek poursuit donc sa stratégie, déjà visible de V2 à V4 : faire baisser le coût d'un ordre de grandeur à chaque génération et publier les poids.</p>

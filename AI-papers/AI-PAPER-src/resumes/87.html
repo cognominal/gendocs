@@ -6,7 +6,7 @@
 <ol>
 <li>des <b>clés</b> K et des <b>valeurs</b> V sont associées aux éléments de l'entrée ;</li>
 <li>une <b>requête</b> q représente ce que l'on cherche ;</li>
-<li>une <b>fonction de score</b> mesure la compatibilité entre q et chaque clé (produit scalaire, produit scalaire normalisé, forme additive avec une petite couche cachée, forme bilinéaire…) ;</li>
+<li>une <b>fonction de score</b> mesure la compatibilité entre q et chaque clé (<a href="#g-produit-scalaire">produit scalaire</a>, produit scalaire normalisé, forme additive avec une petite couche cachée, forme bilinéaire…) ;</li>
 <li>une <b>fonction de distribution</b> (souvent softmax) transforme les scores en poids d'attention ;</li>
 <li>le résultat est la somme des valeurs pondérée par ces poids.</li>
 </ol>
@@ -28,7 +28,7 @@
 <h4>Architectures</h4>
 <p>La synthèse passe en revue l'attention dans plusieurs familles de réseaux :</p>
 <ul>
-<li>les <b>encodeurs-décodeurs récurrents</b> pour la traduction ;</li>
+<li>les <b><a href="#g-encodeur-decodeur">encodeurs-décodeurs</a> récurrents</b> pour la traduction ;</li>
 <li>les <b>réseaux à mémoire</b> (memory networks), où l'attention sert à lire une mémoire externe ;</li>
 <li>les <b>réseaux convolutifs</b> (papiers 4 et 5) avec modules d'attention spatiale et de canal (comme SE-Net et CBAM) ;</li>
 <li>le <b>transformer</b>, fondé entièrement sur l'auto-attention, et ses descendants (BERT, papier 10 ; GPT) ;</li>
