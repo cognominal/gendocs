@@ -12,8 +12,9 @@ measured says so, and the rest is design.
 
 mrak is the rak language (Raku mixed with shell syntax) parsed by
 mutsu's Rust parser. Its interactive front end in a terminal is
-**irak**, rak's REPL. The question running through the part is how
-much of irak a page can be.
+**irak**, rak's REPL; **imrak** is the same front end for mrak. The
+question running through the part is how much of irak a page can
+be, and so what imrak can be in a browser.
 
 ### 19.1 Two pages and a demo
 
