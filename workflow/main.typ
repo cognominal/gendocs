@@ -128,7 +128,7 @@ of `omarchy-*` commands. I keep its defaults and override a few keys in
   [#kbd("SUPER+ALT+SPACE")], [apps],
   [#kbd("SUPER+K")], [show every key binding (searchable)],
   [#kbd("SUPER+RETURN")], [terminal (Ghostty)],
-  [#kbd("SUPER+CTRL+RETURN")], [Ghostty running `tuios --standalone` (mine; stock is herdr)],
+  [#kbd("SUPER+CTRL+RETURN")], [Ghostty running `tuios --standalone` (mine)],
   [#kbd("SUPER+N")], [*new worktree + tuios session* (`tuios-workspace-dev`, mine)],
   [#kbd("SUPER+CTRL+T")], [btop in foot (mine)],
   [#kbd("SUPER+1…0")], [workspace 1–10 of the focused monitor],
@@ -157,8 +157,7 @@ of `omarchy-*` commands. I keep its defaults and override a few keys in
   (`keybind = alt+1=unbind`, ... in `~/.config/ghostty/config`). Today
   Ghostty takes them, so switching launcher workspaces needs the tuios
   prefix (#kbd("ALT+SPACE") #kbd("w") #kbd("2")) or #kbd("ALT+TAB").
-- #done #kbd("SUPER+N") ran the old herdr script. It now runs
-  `tuios-workspace-dev`.
+- #done #kbd("SUPER+N") runs `tuios-workspace-dev`.
 
 // ---------------------------------------------------------------- 3
 = tuios
@@ -491,10 +490,7 @@ sessions across all projects. `omp-grep` searches omp transcripts.
 == To improve
 
 - #done `CLAUDE.md` is versioned in `~/.config/claude`, has the worktree
-  rule, and ends with a Claude-only section. The herdr SessionStart hook is
-  gone from `settings.json`.
-- #pending Remove `~/.config/claude/hooks/herdr-agent-state.sh`, which
-  nothing calls now.
+  rule, and ends with a Claude-only section.
 - #proposed Write down the harness split as a rule only if I catch myself
   starting Claude for trivial work. For now it lives here.
 
@@ -571,7 +567,7 @@ worktrees.
 
 == To improve
 
-- #done Removed eight dead or shadowed aliases (herdr `h`, `tdl` `ic` `ix`
+- #done Removed eight dead or shadowed aliases (`h`, `tdl` `ic` `ix`
   `icx`, and the first definitions of `a`, `r`, `t`, `g`). The old file is
   in `~/.zshrc.bak-2026-12-18`.
 - #pending *`eff` is broken.* It runs `$EDITOR "$(ff)"`, and by then `ff` is
@@ -611,8 +607,6 @@ Every script has `--help` and a tldr page (`tldr NAME`, installed by
 
 #pending Delete these dead files:
 
-- `herdr-workspace-dev` and `herdr-prune` (herdr is no longer used), and
-  the `herdr` package itself.
 - `zlock` (zellij is not installed).
 - `dangling` and `dangling.ts`, and `dot` (old helpers).
 - `codex-session` (replaced by tuios worktrees).
@@ -632,21 +626,20 @@ real state again.
   columns: (auto, 1fr, auto),
   [\#], [Change], [State],
   [1], [Launcher: `--harness`, `--shell` (irak in rak), `--no-attach`; workspaces harness/nvim/lg/shell], [#done],
-  [2], [#kbd("SUPER+N") runs the launcher, not herdr], [#done],
+  [2], [#kbd("SUPER+N") runs the launcher], [#done],
   [3], [Worktrees from `~/git` moved to `~/wt`, with tuios sessions; pr-drafts updated], [#done],
   [4], [Upstream rakudo and mutsu cloned into the freed `~/git` names], [#done],
   [5], [`CLAUDE.md` versioned, worktree rule, Claude-only section], [#done],
-  [6], [herdr SessionStart hook removed], [#done],
-  [7], [btop shows cpu, mem, net and proc], [#done],
-  [8], [Dead and shadowed zsh aliases removed], [#done],
-  [9], [One tuios binary (`/usr/bin`); daemon restart at a quiet moment], [#pending],
-  [10], [Delete dead `~/bin` scripts and files, herdr hook script and package], [#pending],
-  [11], [Delete `~/wt/scratch-repo`, `~/wt/test`, the tuios/claude `.bak` files], [#pending],
-  [12], [Fix `eff` vs `ff`], [#pending],
-  [13], [Ghostty: give #kbd("ALT+1…9") to tuios], [#proposed],
-  [14], [Version `~/.zshrc`; irak on `PATH`], [#proposed],
-  [15], [Commit or discard the ~190 pending changes in `~/.config`], [#proposed],
-  [16], [`init.defaultBranch = main`], [#proposed],
+  [6], [btop shows cpu, mem, net and proc], [#done],
+  [7], [Dead and shadowed zsh aliases removed], [#done],
+  [8], [One tuios binary (`/usr/bin`); daemon restart at a quiet moment], [#pending],
+  [9], [Delete dead `~/bin` scripts and files], [#pending],
+  [10], [Delete `~/wt/scratch-repo`, `~/wt/test`, the tuios/claude `.bak` files], [#pending],
+  [11], [Fix `eff` vs `ff`], [#pending],
+  [12], [Ghostty: give #kbd("ALT+1…9") to tuios], [#proposed],
+  [13], [Version `~/.zshrc`; irak on `PATH`], [#proposed],
+  [14], [Commit or discard the ~190 pending changes in `~/.config`], [#proposed],
+  [15], [`init.defaultBranch = main`], [#proposed],
 )
 
 // ---------------------------------------------------------------- appendix
