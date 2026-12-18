@@ -16,7 +16,7 @@ my own instruction.
 | [`minimize.md`](minimize.md) | Desktop | How Omarchy 4.5 emulates window minimization: the window is parked on `special:minimized`, the dock restores it, and there is no stock restore key. Covers the local keyboard restore, scripting, and caveats. |
 | [`bootloaders.md`](bootloaders.md) | Systems | A history of Linux bootloaders, x86-centric but covering non-x86 and embedded loaders: LILO, GRUB, SYSLINUX, EFI/UEFI, and where boot has ended up. Includes a timeline and boot-chain comparison. |
 | [`term.md`](term.md) | Systems | A tutorial of about 20,000 lines on Unix terminals, PTYs and pipes: concepts (fds, pipes, the line discipline, job control, escape sequences), then C, Raku, Rust and Go chapters with ecosystem, build and run notes and tested programs (Charm's Bubble Tea and Wish for Go), projects (`script`, `expect`, a mini `tmux`), exercises with solutions, and appendices. |
-| [`tty.pdf`](tty.pdf) | Systems | A 110-page definition and history of Unix terminals and ttys, from the telegraph to tuios: the kernel interfaces, escape sequences and their standards, terminfo, emulators and multiplexers, then a Raku tutorial on terminal buffers (ptys, a screen model, tmux and tuios driven from Raku). Markdown text in [`tty.md`](tty.md), sources in [`tty/`](tty/). |
+| [`tty.pdf`](tty.pdf) | Systems | A 119-page definition and history of Unix terminals and ttys, from the telegraph to tuios: the kernel interfaces, escape sequences and their standards, terminfo, emulators and multiplexers, then a Raku tutorial on terminal buffers (ptys, a screen model, tmux and tuios driven from Raku). A table of contents with page numbers follows the title page. Markdown text in [`tty.md`](tty.md), sources in [`tty/`](tty/). |
 | [`curly-hash.md`](curly-hash.md) | Raku | Why `{ ... }` in Raku can be a block, a hash constructor, or a hash subscript. Explains the compile-time hash heuristic, when it does not run, and gives a verified decision table. |
 | [`natives.md`](natives.md) | Raku | Native and C-like arrays in Raku: shaped native arrays, unboundedown arrays, indexing and slicing, out-of-bounds behavior, aliasing, and C interoperability. Ends with a gotcha checklist and cheat sheet. |
 | [`scalar.md`](scalar.md) | Raku | Boxing and integer representation in Raku: when values become objects, what `Scalar` containers are, and why small integers from `-1..14` are interned. |
@@ -36,7 +36,7 @@ Four documents here are built from sources: `tty.pdf`, `cosmology.pdf`,
 ### tty.pdf
 
 Run `tty/build.sh`. It needs `python3` with `markdown-it-py`,
-`chromium`, `pdfinfo` and `curl`, and writes `tty.md` and `tty.pdf`
+`chromium`, `pdfinfo`, `qpdf` and `curl`, and writes `tty.md` and `tty.pdf`
 here. The steps:
 
 1. `expand.py` turns `p5c.src.md`, `p5d.src.md` and `p5e.src.md` into
@@ -52,8 +52,12 @@ here. The steps:
 4. `body.md` and `p7.md` become `tty.md`.
 5. `topdf.py` renders `tty.md` to `tty/tty.html` with an A4 style.
    `links.py` turns section numbers, part numbers and `[n]` citations
-   into links.
-6. Headless `chromium` prints `tty.html` to `tty.pdf`.
+   into links, and `toc.py` puts a table of contents, every part and
+   section, before Part 1.
+6. Headless `chromium` prints `tty.html` to `tty.pdf`, with a PDF
+   outline. This runs twice: `toc.py` reads the page of each part and
+   section from the first PDF with `qpdf` into `pages.json`, and the
+   second pass prints the contents with those pages.
 
 What is in `tty/`:
 
@@ -69,9 +73,9 @@ What is in `tty/`:
   - `p6.md`: Parts 19 to 21, the timeline, sources and glossary.
 - **The build scripts:** `build.sh`, `expand.py`, `build_index.py`,
   `terms.py` (the indexed names, with their regex and Wikipedia
-  title), `topdf.py` and `links.py`.
+  title), `topdf.py`, `links.py` and `toc.py`.
 - **Generated, and ignored by git:** `body.md`, `p5c.md`, `p5d.md`,
-  `p5e.md`, `p7.md` and `tty.html`.
+  `p5e.md`, `p7.md`, `pages.json` and `tty.html`.
 - **`raku/`, the tutorial's code.** Part 18 lists these files, and they
   were run as listed:
   - `lib/`: the modules: `PtyRun` (a program on a pty), `Render`,
