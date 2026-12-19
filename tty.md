@@ -56,7 +56,7 @@ design itself.
 
 ## How to read this document
 
-The text has 23 numbered parts. Parts 1–7 are about the tty as a kernel
+The text has 24 numbered parts. Parts 1–7 are about the tty as a kernel
 object: where the idea came from and how the programming interface grew.
 Parts 8–12 are about what travels on the wire: the terminals themselves,
 the escape sequences, and the software that hides their differences.
@@ -64,13 +64,14 @@ Parts 13–16 are about fonts, terminal emulators, multiplexers and remote
 login. Parts 17 and 18 are about the buffers that hold a terminal's
 bytes: in the kernel (17), and in user space, as a tutorial in Raku
 (18). Part 19 uses all of it to ask what mrak, rak on mutsu, can be
-in a browser tab, from a static folder or a server. The rest is a
-timeline (20), the list of sources (21), a glossary (22) and an
-index (23).
+in a browser tab, from a static folder or a server. Part 20 proposes
+separating rak's input syntax from its highlight syntax, so that the
+pipe and the `|` operator can be told apart. The rest is a timeline
+(21), the list of sources (22), a glossary (23) and an index (24).
 
 **About the sources.** Facts that were checked against a source carry a
 reference number in square brackets, such as [12]. The numbers point to
-the list in part 21. Many of those sources are primary: Bell Labs manuals,
+the list in part 22. Many of those sources are primary: Bell Labs manuals,
 standards documents, Usenet and TUHS posts by the people involved, and
 vendor announcements. Some are good secondary sources, such as vt100.net,
 Thomas Dickey's FAQs and Wikipedia. A fact marked † was *not* checked
@@ -5539,7 +5540,194 @@ mutsu or in JavaScript in the page, drawing the same record as
 irak's TEM into xterm.js. That is the most a static page can do;
 the record in HTML (19.4) is the least it should do.
 
-# Part 20. Timeline
+# Part 20. Input syntax and highlight syntax
+
+This part is a proposal, not rak's rule. It asks how one character,
+the vertical bar, can mean two things in rak without the reader
+having to know a rule to tell them apart. The answer it explores is to
+separate two layers of syntax: the one that is typed and saved, and
+the one that an editor or a terminal shows. It uses everything the
+document has said about what a terminal can show (Parts 9 and 10),
+and it applies to every front end of Part 19.
+
+### 20.1 One bar, two meanings
+
+In a shell, `|` is the pipe. In Raku, an infix `|` builds an `any`
+junction: `$x == 1|2` is true when `$x` is 1 or 2. rak is both, and
+ADR 0011 of rak settles the clash by giving the bar to the shell
+[60]:
+
+- an infix `|` is always the **pipe**, after any first stage, spaced
+  or not, outside brackets, quotes and regexes;
+- a junction is written `any(…)`, and `$x == 1|2` pipes `$x == 1`
+  into `2`;
+- a `|` that cannot be a pipe, as in `say(1 | 2)`, is a compile-time
+  error that says so.
+
+Many other bars keep their Raku meanings: the slip prefix (`f |@a`,
+`(|@a, 3)`), `||`, `+|`, `~|`, `?|`, `(|)`, a signature's `|c` and a
+regex's alternation. ADR 0011 rejected a new spelling for the
+junction (`|||`, `∨`, a word such as `anyof`) because junctions are
+rare in shell-like code. The price is that the junction infix is
+gone.
+
+### 20.2 Two layers
+
+The proposal is to give the two meanings two spellings in the file,
+and one look on the screen:
+
+- **Input syntax** is how rak code is typed, saved, diffed and read
+  by the parser. It must be unambiguous and plain ASCII, and readable
+  with no help: by `cat`, in `git diff`, on GitHub, in irak's line
+  mode. In it, `|` is the pipe and `\|` is the operator, the `any`
+  junction infix.
+- **Highlight syntax** is how an editor or a terminal presents the
+  same text. Both bars are shown as `|`: the pipe in **bold**, the
+  operator like every other operator, and the backslash hidden.
+
+So the file holds
+
+```
+ls | grep rak | elems
+$x == 1 \| 2
+```
+
+and LazyVim shows the first line with two bold bars and the second as
+`$x == 1 | 2`, its bar in the operator's colour. The two spellings
+keep the input readable when nothing highlights it; the highlight
+keeps the screen free of a backslash that a reader does not need.
+
+### 20.3 The model: Markdown in LazyVim
+
+Markdown already lives on two layers, and LazyVim shows how an editor
+can serve both:
+
+- **The file holds the input syntax.** `**word**` is bold,
+  `` `code` `` is code, `# Title` is a heading. Any reader can read
+  it, and every tool can diff it.
+- **The editor shows the highlight syntax.** render-markdown.nvim
+  draws headings, bullets, code blocks and tables in the buffer, and
+  hides the markers: the asterisks of `**word**` disappear and the
+  word is bold. It renders in normal, command and terminal mode
+  (`render_modes = { 'n', 'c', 't' }`); in insert mode the raw text
+  comes back. Its `anti_conceal` setting also shows the raw text on
+  the cursor line, so what is being edited is always what is saved.
+- **The bar has a precedent.** In a GitHub Markdown table, `|`
+  separates the columns and `\|` is a literal bar inside a cell.
+  render-markdown.nvim draws the separators as box-drawing lines
+  (`│`), and Neovim's Markdown highlighting hides the backslash of
+  any escape:
+
+  ```
+  ; Conceal backslash in backslash escapes
+  ((backslash_escape) @conceal
+    (#offset! @conceal 0 0 0 -1)
+    (#set! conceal ""))
+  ```
+
+The rule proposed for rak is the same as Markdown's table rule. The
+bare bar is structure: it separates columns there, and joins stages
+here. The escaped bar is content: a character in a cell there, an
+operator inside an expression here.
+
+### 20.4 Who decides which bar
+
+A Markdown table can be found by a grammar of a few lines. A rak pipe
+cannot. Whether a `|` is the pipe, the operator, a slip, half of `||`
+or a regex's alternation depends on what precedes it, and ADR 0011's
+own implementation scans the statement before parsing it to decide.
+A highlighter that guesses with regular expressions will be wrong
+exactly where the reader most needs it to be right.
+
+So the highlight must come from the parser. In Neovim that gives two
+ways:
+
+- **LSP semantic tokens.** A language server built on the parser
+  that runs the code (mutsu's, for mrak) tags each token with a type
+  and modifiers. The pipe could be an `operator` with a `pipe`
+  modifier, and Neovim maps it to a highlight group such as
+  `@lsp.typemod.operator.pipe`, linked to a bold group. The parser
+  that decides is the one that runs, so the two cannot disagree.
+- **A Tree-sitter grammar for rak**, with a highlight query. It is
+  faster and needs no server, but it repeats ADR 0011's rule in a
+  second grammar, which will drift from the first.
+
+Hiding the backslash is a separate job. LSP colours text but cannot
+hide it. Hiding is Neovim's *conceal*, set by a Tree-sitter query as
+above or by a plugin through extmarks, as render-markdown.nvim does.
+`concealcursor` and anti-conceal decide where the raw `\|` comes
+back: on the cursor line, and in insert mode. A yank copies the
+buffer's text, that is the input syntax, with its backslash.
+
+### 20.5 Bold on a terminal
+
+In a terminal, bold is SGR 1 (9.4). It is a weak signal on its own:
+
+- many terminals drew bold as a brighter colour, and some still do,
+  or offer it as an option (10.1);
+- some fonts have a bold that differs little from the regular weight
+  at small sizes;
+- bold says "important", not "pipe", until the reader learns it.
+
+So the pipe should be bold *and* have a class of its own, with a
+colour. irak already has the means. Its input field is coloured by
+classes, each a list of SGR parameters, overridden by the
+`[highlight]` table of `irak.toml` [60]:
+
+```
+keyword      = "1;3;95"
+routine      = "34"
+command      = "1;4;33"
+naked-string = "32"
+variable     = "3;96"
+```
+
+There is no class for operators, nor for the pipe. The proposal adds
+two: `operator`, and `pipe`, by default `"1"` plus a colour. A
+reader who wants bold alone, or no difference at all, changes one
+line.
+
+### 20.6 The same highlight everywhere
+
+The classification is made once, by the parser, and each front end
+presents it in its own way:
+
+- **LazyVim:** semantic tokens and conceal (20.4).
+- **irak, line mode:** Terminal::LineEditor's input field, with the
+  `pipe` class.
+- **irak, TEM:** the same field, and the stages line under each
+  stage, so the bold bars mark the joints between the stages it
+  labels.
+- **A page (Part 19):** the submission record of 19.4 carries the
+  token classes, and HTML draws the pipe with `<b>` or a CSS class.
+  In xterm.js the same SGR 1 as in a terminal.
+- **Everywhere else:** `cat`, `git diff`, GitHub, mutsu's REPL page.
+  They show the input syntax, which was made to be read without
+  help.
+
+### 20.7 What it costs
+
+- **It reopens ADR 0011.** `\|` is a fourth candidate its considered
+  options do not list. For it: it is typed with two keys, it cannot
+  be misread as `||`, and it has the Markdown precedent. Against it:
+  a new spelling for a need the ADR judged rare. It needs an ADR of
+  its own.
+- **The backslash has meanings already.** In Raku, `\` before a term
+  makes a capture, `\(1, 2)` or `\$x`; the parser must keep `\ |@a`
+  (a capture of a slip) apart from `\|`. In a regex `\|` is a literal
+  bar, and stays one: like the pipe, the operator does not exist
+  inside a regex.
+- **Two spellings to search.** `grep '|'` finds both, and a search
+  for the operator alone must look for the backslash.
+- **The highlight is not the language.** Without the parser behind
+  it, an editor shows the input syntax as it is, and that must be
+  enough. The bold pipe is a help, never a requirement.
+
+What it buys is a pipe that the eye finds at once, the junction infix
+back for those who want it, and the same distinction in the editor,
+in irak and in the browser.
+
+# Part 21. Timeline
 
 Dates marked † were not checked against a source (see the introduction).
 
@@ -5617,7 +5805,7 @@ Dates marked † were not checked against a source (see the introduction).
 | 2025 | tuios |
 | 2026 | raku++, mutsu |
 
-# Part 21. Sources
+# Part 22. Sources
 
 The numbers are those used in square brackets in the text. Usenet and
 TUHS mailing-list posts are first-hand recollections by people who were
@@ -5796,7 +5984,9 @@ summarised a fact consistently with other sources.
 60. Stéphane Payrard, mrak: `site-mrak/README.md` and
     `site-mrak/scripts/deploy-pages.sh`, on the `mrak` branch (commit
     3361f7a90d, 2 December 2026); irak's TEM and history examples
-    from rak's `GLOSSARY.md` and `src/core.c/REPL-TEM.rakumod`.
+    from rak's `GLOSSARY.md` and `src/core.c/REPL-TEM.rakumod`; the
+    pipe from rak's `docs/adr/0011-pipe-is-always-the-pipe.md`, and
+    irak's highlighting classes from `src/core.c/REPL.rakumod`.
     <https://github.com/cognominal/mrak/tree/mrak/site-mrak>
 
 ### Further reading
@@ -5817,7 +6007,7 @@ summarised a fact consistently with other sources.
   <https://www.cl.cam.ac.uk/~mgk25/unicode.html>
 - The Unix Heritage Society (TUHS) archives. <https://www.tuhs.org/>
 
-# Part 22. Glossary
+# Part 23. Glossary
 
 **Alternate screen.** A second screen buffer without scrollback that
 full-screen programs switch to (`?1049`), so the shell's screen comes back
@@ -5964,11 +6154,19 @@ modem, or the pty master closed. The session leader gets `SIGHUP`.
 **Hard-copy terminal.** A terminal that prints on paper, such as a
 teletype.
 
+**Highlight syntax.** How an editor or a terminal presents code:
+colours, bold, hidden markers. Proposed for rak with the pipe in bold.
+See 20.2.
+
 **ICANON, ISIG, ECHO, IEXTEN.** The main local-mode flags. See 7.6.
 
 **Input queue / read buffer.** The line discipline's buffer of received
 characters not yet read. On Linux `n_tty` keeps 4096 bytes, so a
 canonical line is limited to 4095 characters. See 6.3.
+
+**Input syntax.** How code is typed, saved and parsed, readable with no
+highlighting. Proposed for rak: `|` the pipe, `\|` the `any` junction.
+See 20.2.
 
 **ioctl.** The system call (from V7) for device-specific operations, such
 as `TIOCGWINSZ`. See 3.4.
@@ -6152,10 +6350,10 @@ each tty, read with `TIOCGWINSZ` or `tcgetwinsize()`. See 4.5.
 **XON/XOFF.** Software flow control with DC1 (`^Q`) and DC3 (`^S`). See
 2.4.
 
-# Part 23. Index
+# Part 24. Index
 
 Numbers are sections (4.5) or, for text that comes before a part's first
-section, parts (4). 20 is the timeline. A name in a link opens its
+section, parts (4). 21 is the timeline. A name in a link opens its
 Wikipedia article; names without a link have no article, or none that
 was found.
 
@@ -6165,8 +6363,8 @@ was found.
 - [Anvin, H. Peter](https://en.wikipedia.org/wiki/H._Peter_Anvin): 13.5
 - [Arnold, Ken](https://en.wikipedia.org/wiki/Ken_Arnold): 12.1
 - [Balakrishnan, Hari](https://en.wikipedia.org/wiki/Hari_Balakrishnan): 15.5
-- [Baudot, Émile](https://en.wikipedia.org/wiki/%C3%89mile_Baudot): 2.1, 2.2, 20
-- [Bemer, Bob](https://en.wikipedia.org/wiki/Bob_Bemer): 2.4, 20
+- [Baudot, Émile](https://en.wikipedia.org/wiki/%C3%89mile_Baudot): 2.1, 2.2, 21
+- [Bemer, Bob](https://en.wikipedia.org/wiki/Bob_Bemer): 2.4, 21
 - Ben-Halim, Zeyd: 12.3
 - Bormann, Carsten: 15.2
 - [Brouwer, Andries](https://en.wikipedia.org/wiki/Andries_Brouwer): 13.5
@@ -6176,7 +6374,7 @@ was found.
 - [Curtis, Pavel](https://en.wikipedia.org/wiki/Pavel_Curtis): 12.3
 - da Cruz, Frank: 16.4
 - [de Raadt, Theo](https://en.wikipedia.org/wiki/Theo_de_Raadt): 17.5
-- Dickey, Thomas E.: 9.5, 11.4, 12.3, 14.1, 20
+- Dickey, Thomas E.: 9.5, 11.4, 12.3, 14.1, 21
 - Doelle, Lars: 10.1, 14.2
 - Eklöf, Daniel: 14.6
 - Elhage, Nelson: 17.7
@@ -6257,14 +6455,14 @@ was found.
 
 ## Institutions and companies
 
-- [ANSI](https://en.wikipedia.org/wiki/American_National_Standards_Institute): 1.7, 8.5, 9.2, 9.6, 11.2, 13.4, 14.5, 18.4, 18.21, 20
+- [ANSI](https://en.wikipedia.org/wiki/American_National_Standards_Institute): 1.7, 8.5, 9.2, 9.6, 11.2, 13.4, 14.5, 18.4, 18.21, 21
 - [Apple](https://en.wikipedia.org/wiki/Apple_Inc.): 10.4, 13.9, 14.4
-- [AT&T](https://en.wikipedia.org/wiki/AT%26T): 1.7, 2.2, 3.5, 4.2, 4.5, 5.1, 5.2, 20
+- [AT&T](https://en.wikipedia.org/wiki/AT%26T): 1.7, 2.2, 3.5, 4.2, 4.5, 5.1, 5.2, 21
 - [Bell Labs](https://en.wikipedia.org/wiki/Bell_Labs): 2.6, 3.5, 15.6
 - Charm: 12.5, 18.20
 - [Columbia University](https://en.wikipedia.org/wiki/Columbia_University): 8.5, 16.4
 - [Computer Systems Research Group](https://en.wikipedia.org/wiki/Computer_Systems_Research_Group): 4.1
-- [Datapoint (Computer Terminal Corp.)](https://en.wikipedia.org/wiki/Datapoint): 1.1, 8.1, 20
+- [Datapoint (Computer Terminal Corp.)](https://en.wikipedia.org/wiki/Datapoint): 1.1, 8.1, 21
 - [DEC (Digital Equipment Corp.)](https://en.wikipedia.org/wiki/Digital_Equipment_Corporation): 1.1, 2.7, 3.1, 3.4, 4.3, 5.5, 8.1, 8.2, 8.3, 8.5, 8.6, 8.8, 9.1, 9.3, 9.4, 9.5, 9.6, 10.6, 13.2, 14.1, 18.4, 18.8
 - [Ecma International](https://en.wikipedia.org/wiki/Ecma_International): 9.2
 - [General Electric](https://en.wikipedia.org/wiki/General_Electric): 2.6
@@ -6273,7 +6471,7 @@ was found.
 - [Hazeltine](https://en.wikipedia.org/wiki/Hazeltine_Corporation): 8.3
 - [Helsinki University of Technology](https://en.wikipedia.org/wiki/Helsinki_University_of_Technology): 16.3
 - [Hewlett-Packard](https://en.wikipedia.org/wiki/Hewlett-Packard): 8.1, 8.4
-- [IBM](https://en.wikipedia.org/wiki/IBM): 2.3, 2.4, 2.6, 8.4, 9.4, 10.1, 13.1, 13.4, 13.7, 13.9, 20
+- [IBM](https://en.wikipedia.org/wiki/IBM): 2.3, 2.4, 2.6, 8.4, 9.4, 10.1, 13.1, 13.4, 13.7, 13.9, 21
 - [IEEE](https://en.wikipedia.org/wiki/Institute_of_Electrical_and_Electronics_Engineers): 5.3
 - [IIASA](https://en.wikipedia.org/wiki/International_Institute_for_Applied_Systems_Analysis): 4.2
 - [ISO](https://en.wikipedia.org/wiki/International_Organization_for_Standardization): 1.7, 2.1, 5.3, 8.6, 9.1, 9.2, 10.1, 13.2, 13.3, 13.4, 15.2
@@ -6282,11 +6480,11 @@ was found.
 - [Microsoft](https://en.wikipedia.org/wiki/Microsoft): 13.9, 14.5
 - [MIT](https://en.wikipedia.org/wiki/Massachusetts_Institute_of_Technology): 2.6, 2.7, 13.6, 15.5
 - [NIST / NBS](https://en.wikipedia.org/wiki/National_Institute_of_Standards_and_Technology): 18.12
-- [OpenBSD project](https://en.wikipedia.org/wiki/OpenBSD): 4.6, 15.3, 16.3, 17.5, 17.9, 20
+- [OpenBSD project](https://en.wikipedia.org/wiki/OpenBSD): 4.6, 15.3, 16.3, 17.5, 17.9, 21
 - [suckless.org](https://en.wikipedia.org/wiki/Suckless.org): 14.2
 - [Sun Microsystems](https://en.wikipedia.org/wiki/Sun_Microsystems): 4.5, 8.8
 - [Tektronix](https://en.wikipedia.org/wiki/Tektronix): 8.6, 8.7, 14.1, 14.2
-- [Teletype Corporation](https://en.wikipedia.org/wiki/Teletype_Corporation): 2.2, 20
+- [Teletype Corporation](https://en.wikipedia.org/wiki/Teletype_Corporation): 2.2, 21
 - [Televideo](https://en.wikipedia.org/wiki/TeleVideo): 8.3
 - [The Open Group](https://en.wikipedia.org/wiki/The_Open_Group): 5.5, 12.3, 12.4
 - [TU Berlin](https://en.wikipedia.org/wiki/Technische_Universit%C3%A4t_Berlin): 15.2
@@ -6303,20 +6501,20 @@ was found.
 ## Software
 
 - agg: 18.20
-- [Alacritty](https://en.wikipedia.org/wiki/Alacritty): 9.6, 10.8, 13.10, 13.11, 14.4, 14.6, 18.5, 20
-- [asciinema](https://en.wikipedia.org/wiki/Asciinema): 17.6, 17.9, 18.18, 18.19, 18.20, 20
+- [Alacritty](https://en.wikipedia.org/wiki/Alacritty): 9.6, 10.8, 13.10, 13.11, 14.4, 14.6, 18.5, 21
+- [asciinema](https://en.wikipedia.org/wiki/Asciinema): 17.6, 17.9, 18.18, 18.19, 18.20, 21
 - [bash](https://en.wikipedia.org/wiki/Bash_(Unix_shell)): 1.4, 1.8, 4.2, 7.5, 10.3, 12.6, 18.13, 18.14, 18.15, 18.17, 18.20
 - BRLTTY: 17.8
 - browser_wasi_shim: 18.23, 19.7
-- [BSD (Berkeley Software Distribution)](https://en.wikipedia.org/wiki/Berkeley_Software_Distribution): 1.2, 1.6, 3.4, 4.1, 4.2, 4.4, 4.5, 4.6, 5.2, 6.4, 7.4, 8.3, 11.1, 11.2, 12.1, 12.3, 12.6, 16.2, 17.1, 17.5, 20
+- [BSD (Berkeley Software Distribution)](https://en.wikipedia.org/wiki/Berkeley_Software_Distribution): 1.2, 1.6, 3.4, 4.1, 4.2, 4.4, 4.5, 4.6, 5.2, 6.4, 7.4, 8.3, 11.1, 11.2, 12.1, 12.3, 12.6, 16.2, 17.1, 17.5, 21
 - bubblewrap: 17.5
 - [C shell (csh)](https://en.wikipedia.org/wiki/C_shell): 4.2, 4.3, 17.5
 - [conhost / Windows Console](https://en.wikipedia.org/wiki/Windows_Console): 14.5
-- ConPTY: 14.5, 20
+- ConPTY: 14.5, 21
 - Contour: 9.5, 10.7, 10.9, 14.6
 - [CTSS](https://en.wikipedia.org/wiki/Compatible_Time-Sharing_System): 2.6
-- [curses](https://en.wikipedia.org/wiki/Curses_(programming_library)): 11.2, 11.3, 12.1, 12.2, 12.3, 12.4, 12.5, 13.2, 18.10, 20
-- [devpts](https://en.wikipedia.org/wiki/Devpts): 6.4, 20
+- [curses](https://en.wikipedia.org/wiki/Curses_(programming_library)): 11.2, 11.3, 12.1, 12.2, 12.3, 12.4, 12.5, 13.2, 18.10, 21
+- [devpts](https://en.wikipedia.org/wiki/Devpts): 6.4, 21
 - [Emacs](https://en.wikipedia.org/wiki/Emacs): 1.5, 7.3, 10.3, 12.6, 14.7
 - [Emscripten](https://en.wikipedia.org/wiki/Emscripten): 18.23, 19.9
 - [fish](https://en.wikipedia.org/wiki/Fish_(Unix_shell)): 10.8, 12.6, 18.11, 18.14
@@ -6325,110 +6523,115 @@ was found.
 - [FreeBSD](https://en.wikipedia.org/wiki/FreeBSD): 3.4, 4.5, 4.6, 17.1
 - [FreeType](https://en.wikipedia.org/wiki/FreeType): 13.6, 13.11
 - [getty](https://en.wikipedia.org/wiki/Getty_(Unix)): 1.2, 6.5, 11.3
-- Ghostty: 9.6, 10.4, 10.6, 10.8, 13.8, 13.10, 13.11, 14.4, 14.6, 18.5, 20
+- Ghostty: 9.6, 10.4, 10.6, 10.8, 13.8, 13.10, 13.11, 14.4, 14.6, 18.5, 21
 - [GNOME Terminal](https://en.wikipedia.org/wiki/GNOME_Terminal): 10.1, 14.2
 - [GNU Readline](https://en.wikipedia.org/wiki/GNU_Readline): 12.6
 - [GNU screen](https://en.wikipedia.org/wiki/GNU_Screen): 1.5, 10.2, 11.3, 15.2, 15.3, 16.4, 18.12, 18.14, 18.20
 - [HarfBuzz](https://en.wikipedia.org/wiki/HarfBuzz): 13.11
 - ipbt: 17.6, 18.20
-- irak: 19.1, 19.2, 19.3, 19.5, 19.6, 19.9
+- irak: 19.1, 19.2, 19.3, 19.5, 19.6, 19.9, 20.2, 20.5, 20.6, 20.7
 - [iTerm2](https://en.wikipedia.org/wiki/ITerm2): 10.4, 10.5, 10.6, 10.7, 13.10, 14.4, 15.3
 - kbd: 13.5
 - [Kermit](https://en.wikipedia.org/wiki/Kermit_(protocol)): 8.8, 16.4
-- [kitty](https://en.wikipedia.org/wiki/Kitty_(terminal_emulator)): 1.5, 1.8, 7.3, 9.3, 9.4, 10.4, 10.6, 10.8, 10.9, 11.3, 13.8, 13.10, 13.11, 14.4, 14.6, 15.1, 15.4, 18.5, 18.8, 20
+- [kitty](https://en.wikipedia.org/wiki/Kitty_(terminal_emulator)): 1.5, 1.8, 7.3, 9.3, 9.4, 10.4, 10.6, 10.8, 10.9, 11.3, 13.8, 13.10, 13.11, 14.4, 14.6, 15.1, 15.4, 18.5, 18.8, 21
 - [Konsole](https://en.wikipedia.org/wiki/Konsole): 10.1, 10.2, 10.6, 13.11, 14.2
+- LazyVim: 20.2, 20.3, 20.6
 - [less](https://en.wikipedia.org/wiki/Less_(Unix)): 14.3, 18.5, 18.8, 18.16
 - libvterm: 9.6, 10.8, 12.5, 14.7
-- [Linux](https://en.wikipedia.org/wiki/Linux): 1.1, 1.2, 1.3, 1.6, 1.8, 2.3, 2.5, 3.4, 4.3, 4.4, 5.1, 5.3, 5.4, 6.1, 6.2, 6.3, 6.4, 6.5, 7.1, 7.6, 7.7, 8.5, 12.3, 13.2, 13.4, 13.5, 13.7, 13.9, 14.5, 17.1, 17.3, 17.5, 17.6, 17.8, 17.9, 18.3, 18.21, 18.23, 20
+- [Linux](https://en.wikipedia.org/wiki/Linux): 1.1, 1.2, 1.3, 1.6, 1.8, 2.3, 2.5, 3.4, 4.3, 4.4, 5.1, 5.3, 5.4, 6.1, 6.2, 6.3, 6.4, 6.5, 7.1, 7.6, 7.7, 8.5, 12.3, 13.2, 13.4, 13.5, 13.7, 13.9, 14.5, 17.1, 17.3, 17.5, 17.6, 17.8, 17.9, 18.3, 18.21, 18.23, 21
 - [mintty](https://en.wikipedia.org/wiki/Mintty): 10.6, 14.5
 - mlterm: 10.6, 13.3, 14.2, 18.6
 - [MoarVM](https://en.wikipedia.org/wiki/MoarVM): 18.22
 - [Mosh](https://en.wikipedia.org/wiki/Mosh_(software)): 15.5
-- mrak: 18.23, 19.1, 19.2, 19.3, 19.5, 19.6, 19.7, 19.8, 19.9
+- mrak: 18.23, 19.1, 19.2, 19.3, 19.5, 19.6, 19.7, 19.8, 19.9, 20.4
 - [Multics](https://en.wikipedia.org/wiki/Multics): 2.6, 2.7
-- mutsu: 18.22, 18.23, 18.24, 18.25, 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7, 19.8, 19.9, 20
-- [ncurses](https://en.wikipedia.org/wiki/Ncurses): 4.1, 10.1, 11.3, 11.4, 12.3, 13.2, 20
-- [Neovim](https://en.wikipedia.org/wiki/Neovim): 1.5, 10.6, 10.8, 12.5, 14.7
+- mutsu: 18.22, 18.23, 18.24, 18.25, 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7, 19.8, 19.9, 20.4, 20.6, 21
+- [ncurses](https://en.wikipedia.org/wiki/Ncurses): 4.1, 10.1, 11.3, 11.4, 12.3, 13.2, 21
+- [Neovim](https://en.wikipedia.org/wiki/Neovim): 1.5, 10.6, 10.8, 12.5, 14.7, 20.3, 20.4
 - [NetBSD](https://en.wikipedia.org/wiki/NetBSD): 3.4, 4.5, 4.6, 12.4, 12.6
 - [NetHack](https://en.wikipedia.org/wiki/NetHack): 17.6, 18.20
 - [OpenSSH](https://en.wikipedia.org/wiki/OpenSSH): 16.3
 - [Plan 9](https://en.wikipedia.org/wiki/Plan_9_from_Bell_Labs): 3.5, 13.7, 15.6
 - [PuTTY](https://en.wikipedia.org/wiki/PuTTY): 10.5, 14.5
-- [Raku](https://en.wikipedia.org/wiki/Raku_(programming_language)): 17.2, 17.8, 18.1, 18.2, 18.3, 18.4, 18.8, 18.9, 18.15, 18.19, 18.21, 18.22, 18.23, 18.24, 19.1, 19.2, 19.9
-- raku++: 18.22, 20
+- [Raku](https://en.wikipedia.org/wiki/Raku_(programming_language)): 17.2, 17.8, 18.1, 18.2, 18.3, 18.4, 18.8, 18.9, 18.15, 18.19, 18.21, 18.22, 18.23, 18.24, 19.1, 19.2, 19.9, 20.1, 20.7
+- raku++: 18.22, 21
 - [Rakudo](https://en.wikipedia.org/wiki/Rakudo): 18.1, 18.15, 18.22, 18.24
-- reptyr: 17.7, 17.9, 20
-- [Rogue](https://en.wikipedia.org/wiki/Rogue_(video_game)): 12.1, 20
+- render-markdown.nvim: 20.3, 20.4
+- reptyr: 17.7, 17.9, 21
+- [Rogue](https://en.wikipedia.org/wiki/Rogue_(video_game)): 12.1, 21
 - [rxvt / rxvt-unicode](https://en.wikipedia.org/wiki/Rxvt): 10.1, 10.2, 10.4, 13.6, 14.2
 - [S-Lang](https://en.wikipedia.org/wiki/S-Lang): 12.5
 - [script](https://en.wikipedia.org/wiki/Script_(Unix)): 1.5, 17.6, 17.9, 18.13, 18.18, 18.20, 18.22
 - socat: 18.15, 18.24
-- [SSH](https://en.wikipedia.org/wiki/Secure_Shell): 4.5, 10.4, 11.3, 14.5, 14.6, 16.2, 16.3, 17.7, 18.7, 20
+- [SSH](https://en.wikipedia.org/wiki/Secure_Shell): 4.5, 10.4, 11.3, 14.5, 14.6, 16.2, 16.3, 17.7, 18.7, 21
 - st: 14.2
 - [strace](https://en.wikipedia.org/wiki/Strace): 17.6, 17.9
-- [STREAMS](https://en.wikipedia.org/wiki/STREAMS): 1.3, 3.5, 5.2, 20
+- [STREAMS](https://en.wikipedia.org/wiki/STREAMS): 1.3, 3.5, 5.2, 21
 - [Svelte](https://en.wikipedia.org/wiki/Svelte): 19.1
 - svg-term-cli: 18.20
 - [System III](https://en.wikipedia.org/wiki/UNIX_System_III): 5.1
-- [System V](https://en.wikipedia.org/wiki/UNIX_System_V): 1.3, 3.5, 4.2, 4.4, 5.1, 5.2, 5.3, 5.4, 11.2, 12.2, 12.3, 12.4, 20
+- [System V](https://en.wikipedia.org/wiki/UNIX_System_V): 1.3, 3.5, 4.2, 4.4, 5.1, 5.2, 5.3, 5.4, 11.2, 12.2, 12.3, 12.4, 21
 - [telnet](https://en.wikipedia.org/wiki/Telnet): 1.5, 4.4, 16.1, 16.2
 - [Terminal.app](https://en.wikipedia.org/wiki/Terminal_(macOS)): 14.4
 - termtosvg: 18.20
 - tic, infocmp, tput, toe: 11.2, 11.3, 12.3
-- [tmux](https://en.wikipedia.org/wiki/Tmux): 1.5, 1.8, 7.3, 9.3, 10.4, 10.6, 11.3, 14.4, 15.3, 15.4, 17.5, 17.7, 18.1, 18.5, 18.7, 18.8, 18.11, 18.13, 18.14, 18.16, 18.22, 20
-- [ttyrec](https://en.wikipedia.org/wiki/Ttyrec): 17.6, 17.9, 18.20, 18.25, 20
-- tuios: 1.5, 14.7, 15.4, 17.5, 18.1, 18.4, 18.5, 18.13, 18.14, 18.15, 18.16, 18.17, 18.19, 18.20, 18.22, 18.23, 18.24, 18.25, 19.4, 19.5, 19.6, 19.7, 19.8, 19.9, 20
+- [tmux](https://en.wikipedia.org/wiki/Tmux): 1.5, 1.8, 7.3, 9.3, 10.4, 10.6, 11.3, 14.4, 15.3, 15.4, 17.5, 17.7, 18.1, 18.5, 18.7, 18.8, 18.11, 18.13, 18.14, 18.16, 18.22, 21
+- [Tree-sitter](https://en.wikipedia.org/wiki/Tree-sitter_(parser_generator)): 20.4
+- [ttyrec](https://en.wikipedia.org/wiki/Ttyrec): 17.6, 17.9, 18.20, 18.25, 21
+- tuios: 1.5, 14.7, 15.4, 17.5, 18.1, 18.4, 18.5, 18.13, 18.14, 18.15, 18.16, 18.17, 18.19, 18.20, 18.22, 18.23, 18.24, 18.25, 19.4, 19.5, 19.6, 19.7, 19.8, 19.9, 21
 - tuios-web: 18.23, 19.5, 19.9
-- [Unix (Research editions)](https://en.wikipedia.org/wiki/Research_Unix): 1.2, 1.3, 2.5, 3.2, 3.3, 3.4, 3.5, 4.1, 4.3, 5.2, 20
+- [Unix (Research editions)](https://en.wikipedia.org/wiki/Research_Unix): 1.2, 1.3, 2.5, 3.2, 3.3, 3.4, 3.5, 4.1, 4.3, 5.2, 21
 - [util-linux](https://en.wikipedia.org/wiki/Util-linux): 6.5, 17.6, 18.18
 - v86: 18.23
-- VHS (Charm): 18.20, 18.25, 20
+- VHS (Charm): 18.20, 18.25, 21
 - [vi / vim](https://en.wikipedia.org/wiki/Vi_(text_editor)): 4.1, 7.3, 7.7, 8.3, 10.3, 10.4, 11.1, 11.2, 12.6, 13.10, 14.3, 14.7, 18.5, 18.8, 18.12, 18.17, 18.22, 18.23
 - [VS Code](https://en.wikipedia.org/wiki/Visual_Studio_Code): 14.7
 - VTE: 10.1, 10.2, 10.4, 10.5, 10.9, 13.11, 14.2
 - WezTerm: 10.4, 10.6, 10.8, 13.8, 13.10, 13.11, 14.4, 14.6, 15.4
 - [Windows Terminal](https://en.wikipedia.org/wiki/Windows_Terminal): 9.6, 10.4, 10.6, 10.9, 13.3, 13.10, 13.11, 14.5
 - [WSL](https://en.wikipedia.org/wiki/Windows_Subsystem_for_Linux): 14.5
-- [X Window System](https://en.wikipedia.org/wiki/X_Window_System): 10.2, 13.6, 13.11, 14.1, 14.2, 20
-- [xterm](https://en.wikipedia.org/wiki/Xterm): 1.1, 1.5, 2.4, 4.5, 5.5, 7.3, 8.2, 8.7, 9.3, 9.4, 9.5, 9.7, 10.1, 10.2, 10.3, 10.4, 10.6, 10.8, 11.2, 11.3, 11.4, 12.3, 12.5, 13.3, 13.6, 13.7, 13.10, 14.1, 14.2, 14.3, 14.7, 15.5, 18.5, 18.6, 18.8, 18.9, 18.18, 18.19, 18.20, 18.23, 19.4, 19.5, 19.9, 20
+- [X Window System](https://en.wikipedia.org/wiki/X_Window_System): 10.2, 13.6, 13.11, 14.1, 14.2, 21
+- [xterm](https://en.wikipedia.org/wiki/Xterm): 1.1, 1.5, 2.4, 4.5, 5.5, 7.3, 8.2, 8.7, 9.3, 9.4, 9.5, 9.7, 10.1, 10.2, 10.3, 10.4, 10.6, 10.8, 11.2, 11.3, 11.4, 12.3, 12.5, 13.3, 13.6, 13.7, 13.10, 14.1, 14.2, 14.3, 14.7, 15.5, 18.5, 18.6, 18.8, 18.9, 18.18, 18.19, 18.20, 18.23, 19.4, 19.5, 19.9, 20.6, 21
 - xterm-pty: 18.23, 19.9
-- xterm.js: 14.7, 18.20, 18.23, 19.4, 19.5, 19.9
+- xterm.js: 14.7, 18.20, 18.23, 19.4, 19.5, 19.9, 20.6
 - Zellij: 15.4
 - [zsh](https://en.wikipedia.org/wiki/Z_shell): 1.4, 10.3, 10.4, 12.6, 18.11, 18.14, 18.15, 18.18
 
 ## Standards and specifications
 
-- [ANSI X3.4 (ASCII)](https://en.wikipedia.org/wiki/ASCII): 2.1, 2.4, 2.5, 8.4, 9.1, 13.7, 16.1, 18.21, 20
-- [ANSI X3.64](https://en.wikipedia.org/wiki/ANSI_escape_code): 1.7, 8.5, 9.2, 20
-- asciicast: 17.6, 18.18, 18.19, 18.20, 20
+- [ANSI X3.4 (ASCII)](https://en.wikipedia.org/wiki/ASCII): 2.1, 2.4, 2.5, 8.4, 9.1, 13.7, 16.1, 18.21, 20.2, 21
+- [ANSI X3.64](https://en.wikipedia.org/wiki/ANSI_escape_code): 1.7, 8.5, 9.2, 21
+- asciicast: 17.6, 18.18, 18.19, 18.20, 21
 - COOP and COEP: 18.23, 19.5
 - [CP437](https://en.wikipedia.org/wiki/Code_page_437): 13.4
 - [DEC Special Graphics](https://en.wikipedia.org/wiki/DEC_Special_Graphics): 8.5, 9.1, 13.2
-- [ECMA-35 / ISO 2022](https://en.wikipedia.org/wiki/ISO%2FIEC_2022): 2.1, 9.1, 13.2, 13.3, 20
-- [ECMA-48 / ISO 6429](https://en.wikipedia.org/wiki/ANSI_escape_code): 1.7, 5.5, 6.2, 9.2, 9.3, 9.4, 9.5, 10.1, 15.2, 20
+- [ECMA-35 / ISO 2022](https://en.wikipedia.org/wiki/ISO%2FIEC_2022): 2.1, 9.1, 13.2, 13.3, 21
+- [ECMA-48 / ISO 6429](https://en.wikipedia.org/wiki/ANSI_escape_code): 1.7, 5.5, 6.2, 9.2, 9.3, 9.4, 9.5, 10.1, 15.2, 21
 - FIPS 86: 9.2
 - [ISO 8859](https://en.wikipedia.org/wiki/ISO%2FIEC_8859): 8.6, 13.4, 13.6
 - [ITA2 (Baudot–Murray)](https://en.wikipedia.org/wiki/Baudot_code): 2.1
 - JSPI: 19.7, 19.9
 - kitty graphics protocol: 9.3, 10.6, 14.6
 - kitty keyboard protocol: 1.8, 7.3, 10.8, 11.3, 15.1
+- [Language Server Protocol](https://en.wikipedia.org/wiki/Language_Server_Protocol): 20.4
+- [Markdown](https://en.wikipedia.org/wiki/Markdown): 20.3, 20.4, 20.7
 - OSC 52 clipboard: 9.7, 10.4, 18.7
-- OSC 8 hyperlinks: 9.5, 10.5, 20
-- [POSIX](https://en.wikipedia.org/wiki/POSIX): 1.6, 2.5, 3.3, 3.4, 4.2, 4.5, 4.6, 5.3, 5.5, 7, 13.8, 14.5, 18.23, 20
+- OSC 8 hyperlinks: 9.5, 10.5, 21
+- [POSIX](https://en.wikipedia.org/wiki/POSIX): 1.6, 2.5, 3.3, 3.4, 4.2, 4.5, 4.6, 5.3, 5.5, 7, 13.8, 14.5, 18.23, 21
 - [PSF (PC Screen Font)](https://en.wikipedia.org/wiki/PC_Screen_Font): 6.2, 13.5
-- [ReGIS](https://en.wikipedia.org/wiki/ReGIS): 8.5, 8.6, 10.6, 20
+- [ReGIS](https://en.wikipedia.org/wiki/ReGIS): 8.5, 8.6, 10.6, 21
 - RFC 4254 (SSH): 16.3
 - RFC 854 (Telnet): 16.1
 - RFC 89: 2.7
-- [RS-232](https://en.wikipedia.org/wiki/RS-232): 2.3, 20
-- [Single UNIX Specification](https://en.wikipedia.org/wiki/Single_UNIX_Specification): 1.2, 4.4, 4.6, 5.4, 6.4, 12.4, 20
+- [RS-232](https://en.wikipedia.org/wiki/RS-232): 2.3, 21
+- [Single UNIX Specification](https://en.wikipedia.org/wiki/Single_UNIX_Specification): 1.2, 4.4, 4.6, 5.4, 6.4, 12.4, 21
 - [Sixel](https://en.wikipedia.org/wiki/Sixel): 8.6, 9.3, 10.6, 13.3, 14.2, 14.5
 - T.416 (ITU-T): 9.4, 10.1
-- [termcap](https://en.wikipedia.org/wiki/Termcap): 1.7, 4.1, 8.3, 11.1, 11.2, 12.1, 20
-- [terminfo](https://en.wikipedia.org/wiki/Terminfo): 1.7, 10.1, 11.1, 11.2, 11.3, 11.4, 12.2, 12.3, 12.5, 13.2, 14.3, 18.5, 20
-- [termios](https://en.wikipedia.org/wiki/POSIX_terminal_interface): 1.4, 2.3, 2.5, 3.3, 4.3, 4.6, 5.1, 5.2, 5.3, 6.3, 7.2, 7.6, 7.7, 16.3, 17.3, 18.1, 18.2, 18.3, 18.22, 20
+- [termcap](https://en.wikipedia.org/wiki/Termcap): 1.7, 4.1, 8.3, 11.1, 11.2, 12.1, 21
+- [terminfo](https://en.wikipedia.org/wiki/Terminfo): 1.7, 10.1, 11.1, 11.2, 11.3, 11.4, 12.2, 12.3, 12.5, 13.2, 14.3, 18.5, 21
+- [termios](https://en.wikipedia.org/wiki/POSIX_terminal_interface): 1.4, 2.3, 2.5, 3.3, 4.3, 4.6, 5.1, 5.2, 5.3, 6.3, 7.2, 7.6, 7.7, 16.3, 17.3, 18.1, 18.2, 18.3, 18.22, 21
 - [Unicode](https://en.wikipedia.org/wiki/Unicode): 10.6, 13.2, 13.5, 13.6, 13.7, 13.8, 13.10, 14.2, 17.8, 18.1, 18.8, 18.21
-- [UTF-8](https://en.wikipedia.org/wiki/UTF-8): 6.2, 7.3, 7.6, 9.1, 9.3, 10.2, 12.3, 13.2, 13.6, 13.7, 17.8, 18.1, 18.9, 18.11, 18.17, 18.18, 18.24, 18.25, 20
+- [UTF-8](https://en.wikipedia.org/wiki/UTF-8): 6.2, 7.3, 7.6, 9.1, 9.3, 10.2, 12.3, 13.2, 13.6, 13.7, 17.8, 18.1, 18.9, 18.11, 18.17, 18.18, 18.24, 18.25, 21
 - WASI: 18.23, 19.7
 - [Web Workers](https://en.wikipedia.org/wiki/Web_worker): 18.23, 19.1
 - [WebAssembly](https://en.wikipedia.org/wiki/WebAssembly): 14.7, 15.4, 18.22, 18.23, 18.24, 18.25, 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7, 19.9
